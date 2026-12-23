@@ -12,7 +12,7 @@
 <nav><label>♫ Saját zene<input id=file hidden type=file accept="audio/*"></label> <button id=mute>Zene be</button> <button id=pauseBtn>Ⅱ</button></nav><aside id=song>♫　Saját rockalap　 /　 A „Saját zene” gombbal választhatsz hangfájlt</aside>
 <div id=touch><div><button data-k=ArrowLeft>◀</button> <button data-k=ArrowRight>▶</button></div><div><button data-k=Space>⚡</button> <button data-k=ArrowDown>Fék</button> <button data-k=ArrowUp>Gáz</button></div></div>
 <script>window.onerror=(msg,url,line)=>{desc.textContent=msg+' '+line};
-let tri,lines,ready=false
+let mp=null,tri,lines,ready=false
 
 const c=document.getElementById('world'),g=c.getContext('webgl',{antialias:true}),B=document.querySelectorAll('button')
 if(!g)document.querySelector('h1').textContent='WebGL szükséges'
@@ -209,12 +209,13 @@ function models(){
 sky=skyModel();wheel=wheelModel();cars=[0xb2ff38,...bots.map(b=>b.col)].map((q,i)=>vehicle(q,i===0))
 for(let k of [-1,1]){ball(k*.68,.31,2.78,.13,.09,.57,0x44dfff);ball(k*.68,.31,2.57,.14,.1,.33,0xeaffff)}
 jet=upload()}
-function racer(i,d,x){
-let a=Math.atan(slope(d))+(i?0:turn*.13),o=[bend(d)+x,0,-d]
+function racer(i,d,x,net){
+let steering=net?net.t:i?0:turn
+let a=Math.atan(slope(d))+steering*.13,o=[bend(d)+x,0,-d]
 let at=(x,y,z)=>[o[0]+x*cos(a)-z*sin(a),y,o[2]+z*cos(a)+x*sin(a)]
-draw(cars[i],o,a)
-for(let k of [-1,1])for(let j of [-1,1])draw(wheel,at(k*1.013,.418,j*1.41),a+(j<0&&!i?turn*.27:0),1,-d/.41)
-if(!i){draw(head,at(0,1.52,0),a+pi,.00306);if(boost)draw(jet,o,a)}}
+draw(net?onlineCars[i]:cars[i],o,a)
+for(let k of [-1,1])for(let j of [-1,1])draw(wheel,at(k*1.013,.418,j*1.41),a+(j<0?steering*.27:0),1,-d/.41)
+if(!i||net){draw(head,at(0,1.52,0),a+pi,.00306);if(net?net.boost:boost)draw(jet,o,a)}}
 let yaw=0,tilt=.25,radius=8,focus=[0,0,0],drag=null
 function home(){yaw=Math.atan(slope(D));tilt=.22;radius=7;focus=[bend(D)+X,1.18,-D]}
 function render(){
@@ -235,8 +236,8 @@ for(let i=id-5;i<=id+5;i++){
 if(!chunks.has(i))chunks.set(i,city(i))
 draw(chunks.get(i))}
 for(let [n,o] of chunks)if(abs(n-id)>6){g.deleteBuffer(o.a);g.deleteBuffer(o.b);chunks.delete(n)}
-bots.forEach((bot,i)=>racer(i+1,bot.d,bot.x));racer(0,D,X)
-hud.hidden=state!=='run';if(!hud.hidden){stats.textContent=rank+' / 5　 '+Math.floor(v*3.6)+' km/h　 '+Math.ceil(finish-D)+' m';bar.style.width=nitro*100+'%'}
+if(mp?.mode==='race'||mp?.mode==='end')onlineDraw();else{bots.forEach((bot,i)=>racer(i+1,bot.d,bot.x));racer(0,D,X)}
+hud.hidden=state!=='run';if(!hud.hidden){stats.textContent=rank+' / '+(mp?mp.list.length:5)+'　 '+Math.floor(v*3.6)+' km/h　 '+Math.ceil(finish-D)+' m';bar.style.width=nitro*100+'%'}
 }
 
 function photoMode(){if(state!=='pause')return;home();state='photo';menu.hidden=true;document.body.className='photo';panel.hidden=false}
@@ -343,12 +344,14 @@ calibrate.onclick=()=>{if(!face)return;neutral={...face};steer=0;mouth=false;go.
 window.addEventListener('pagehide',offCam)
 function start(){if(!ready||tracking&&(!neutral||!face||performance.now()-lastSeen>400))return;if(state!=='pause')reset();state='run';menu.hidden=true;audioStart();go.blur()}
 function overlay(mode){
+if(mp)return
 photoBtn.hidden=mode!=="pause";state=mode;menu.hidden=false;audioUpdate();kicker.textContent=mode==='pause'?'PIT STOP':'CÉLBA ÉRTÉL'
 titleText.textContent=mode==='pause'?'SZÜNET':rank+'. HELY'
 desc.textContent=time.toFixed(2)+' mp　 /　 '+Math.floor(D)+' m';go.textContent=mode==='pause'?'Folytatás':'Új verseny'}
-function pauseGame(){if(state==='run')overlay('pause');else if(state==='pause')start()}
+function pauseGame(){if(mp){if(mp.mode==='race'&&confirm(mp.host?'Kilépsz? Ezzel mindenkinél véget ér a futam.':'Kilépsz a versenyből?'))quit();return}if(state==='run')overlay('pause');else if(state==='pause')start()}
 go.onclick=start;pauseBtn.onclick=pauseGame
 onkeydown=e=>{if(state==='photo'){keys[e.code]=true;if(e.code==='Escape'||e.code==='KeyP')leave();return}if(e.target===file)return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return
+if(mp){if(e.code==='Escape')pauseGame();return}
 if(e.code==='KeyP'||e.code==='Escape')pauseGame()
 if(e.code==='KeyR'&&!go.disabled){state='menu';start()}
 if(e.code==='Enter'&&state!=='run'){e.preventDefault();start()}}
@@ -376,8 +379,8 @@ if(D>=finish){D=finish;boost=false;overlay('finish')}}
 let last=0
 function loop(ms){let dt=min(.06,(ms-last)/1000);last=ms;clock+=dt;if(state==="photo")moveCam(dt)
 trackFrame()
-if(state==='run'){rock();while(dt>0&&state==='run'){step(min(.016,dt));dt-=.016}}
+if(state==='run'){rock();if(mp)raceTick();else while(dt>0&&state==='run'){step(min(.016,dt));dt-=.016}}
 render();requestAnimationFrame(loop)}
 reset()
 init().then(()=>{go.disabled=false;go.textContent='Rajt　▶';render();requestAnimationFrame(loop)}).catch(e=>{desc.textContent=e.message;go.textContent='WebGL hiba';console.error(e)})
-</script></html>
+</script><script src="peerjs.min.js"></script><script src="verseny.js"></script></html>
