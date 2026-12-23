@@ -114,6 +114,7 @@ if(!Array.isArray(data.list)||data.list.length>5||!data.list.some(a=>a.id===m.me
 m.list=data.list
 if(data.kind==='lobby'){m.mode=data.mode;showRoom(m)}
 if(data.kind==='frame'){
+if(m.free)syncPlay(m,data)
 if(m.mode!=='race')begin(m)
 m.lastPacket=performance.now();m.elapsed=data.elapsed;displayRace(m)
 if(data.end)endRace(m)}
@@ -139,10 +140,10 @@ state='run';m.mode='race';m.lastPacket=performance.now();m.elapsed=-3000;m.sent=
 launch.onclick=()=>{
 let m=mp;if(!m?.host||launch.disabled)return
 m.list=m.list.filter(a=>a.id===0||m.links.has(a.id)).map((a,i)=>Object.assign(player(a.id,a.name),{pid:a.pid,x:(i-(m.links.size)/2)*2.65}))
-if(m.free){m.list.forEach(spawnRide);m.controls={};begin(m);m.zero=performance.now();m.sim=0;sendFrame(m,false);displayRace(m);return}
+if(m.free){m.list.forEach(spawnRide);playInit(m);m.controls={};begin(m);m.zero=performance.now();m.sim=0;sendFrame(m,false);displayRace(m);return}
 if(m.list.length<2){m.mode='lobby';syncLobby(m);return}
 m.controls={};begin(m);m.zero=performance.now()+3000;m.sim=0;sendFrame(m,false);displayRace(m)}
-function sendFrame(m,end){publish(m,{kind:'frame',elapsed:m.elapsed,list:m.list,end})}
+function sendFrame(m,end){publish(m,{kind:'frame',elapsed:m.elapsed,list:m.list,end,...m.free&&playState(m)})}
 function displayRace(m){
 let a=m.list.find(q=>q.id===m.me),ordered=standings(m)
 if(m.free){rideUI(m,a);return}
@@ -159,7 +160,7 @@ if(now-m.sent>=33){let u=controls();send(m.conn,{kind:'control',turn:u.dir,...u}
 if(m.free){
 let lag=min(.065,(now-m.lastPacket)/1000)
 for(let q of m.list){q.rawX??=q.x;q.rawZ??=q.z
-let x=q.rawX+sin(q.angle)*lag*q.s,z=q.rawZ-cos(q.angle)*lag*q.s
+let x=q.rawX+(sin(q.angle)*q.s+(q.vx||0))*lag,z=q.rawZ+(-cos(q.angle)*q.s+(q.vz||0))*lag
 if(passable(x,z)){q.x=x;q.z=z}}
 return}
 let lag=min(.09,(now-m.lastPacket)/1000)
@@ -172,7 +173,8 @@ while(m.sim<m.elapsed){
 let delta=min(16,m.elapsed-m.sim);m.sim+=delta
 for(let a of m.list){let u=a.id===0?controls():m.controls[a.id]
 if(!u||now-u.at>900)u={dir:0,brake:true,stop:true}
-if(m.free)cruise(a,u,delta/1000);else simulate(a,u,delta/1000,m.sim)}}
+if(m.free)cruise(a,u,delta/1000);else simulate(a,u,delta/1000,m.sim)}
+if(m.free)playTick(m,delta/1000)}
 let end=!m.free&&(m.list.every(a=>a.done||a.out)||m.elapsed>240000||m.list.some(a=>a.done&&m.elapsed-a.done>45000))
 if(now-m.sent>=50||end){sendFrame(m,end);m.sent=now}
 displayRace(m);if(end)endRace(m)}
@@ -203,7 +205,7 @@ radar.onclick=()=>radar.classList.toggle('big')
 by('shareRide').onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#szoba='+mp.code);talkInfo.textContent='Meghívó másolva';setTimeout(()=>{if(mp)talkInfo.textContent=''},1800)}catch{prompt('Szobakód',mp.code)}}
 by('solo').onclick=()=>{
 let m=mp;m.solo=m.host=true;m.list=[player(0,clean(nick.value)||'Pilóta')];m.controls={};audioStart();m.mode='lobby';launch.disabled=false;launch.click()}
-function spawnRide(a){return Object.assign(a,{x:(a.id-2)*3.2,z:23,angle:0,d:0})}
+function spawnRide(a){return Object.assign(a,{x:(a.id-2)*3.2,z:23,angle:0,d:0,vx:0,vz:0,spin:0})}
 const isPark=(i,j)=>(i===-1&&j===-1)||(i===2&&j===1)||(i===-3&&j===2)||(i===1&&j===-3)
 function passable(x,z){
 if(Math.max(abs(x),abs(z))>411)return false
@@ -219,13 +221,91 @@ if(u.stop)a.s=0
 else if(u.brake)a.s=max(-13,a.s-(a.s>0?32:9)*dt)
 else if(u.gas||a.boost)a.s=min(a.boost?61:42,a.s+dt*(a.boost?25:14))
 else a.s=Math.sign(a.s)*max(0,abs(a.s)-dt*7)
-a.angle+=a.t*Math.sign(a.s)*min(1.95,abs(a.s)*.19)*dt
-let dx=sin(a.angle)*a.s*dt,dz=-cos(a.angle)*a.s*dt
+a.spin=max(-5,min(5,(a.spin||0)*exp(-3*dt)))
+a.angle+=a.t*Math.sign(a.s)*min(1.95,abs(a.s)*.19)*dt+a.spin*dt
+let f=exp(-2.4*dt);a.vx=(a.vx||0)*f;a.vz=(a.vz||0)*f
+let dx=(sin(a.angle)*a.s+a.vx)*dt,dz=(-cos(a.angle)*a.s+a.vz)*dt
 let blocked=false
-if(passable(a.x+dx,a.z))a.x+=dx;else blocked=true
-if(passable(a.x,a.z+dz))a.z+=dz;else blocked=true
+if(passable(a.x+dx,a.z))a.x+=dx;else{blocked=true;a.vx*=-.4}
+if(passable(a.x,a.z+dz))a.z+=dz;else{blocked=true;a.vz*=-.4}
 if(blocked)a.s*=.84
 a.d+=a.s*dt}
+const parks=[[-1,-1],[2,1],[-3,2],[1,-3]],R={pin:.4,cone:.4,bin:.6},r2=v=>Math.round(v*100)/100
+function layout(){
+let list=[],add=(k,x,z)=>list.push({k,hx:x,hz:z,x,z,vx:0,vz:0,h:0,down:false,t:0})
+for(let r=0;r<4;r++)for(let k=0;k<=r;k++)add('pin',(k-r/2)*1.3,-55-r*1.15)
+for(let k=0;k<8;k++)add('cone',25+k*8,k%2?2.5:-2.5)
+for(let [x,z] of [[100,0],[0,-100]])for(let k=0;k<8;k++)add('cone',x+5*cos(k*pi/4),z+5*sin(k*pi/4))
+for(let k=0;k<4;k++)for(let s of [-1,1])add('bin',-28-k*14,s*4)
+return list}
+function playInit(m){
+m.balls=parks.map(([i,j])=>({hx:i*100+50,hz:j*100+28,x:i*100+50,z:j*100+28,vx:0,vz:0,h:0,r:0,g:'',gt:0}))
+m.props=layout()}
+function velo(o){return o.angle==null?[o.vx,o.vz]:[sin(o.angle)*o.s+o.vx,-cos(o.angle)*o.s+o.vz]}
+function push(o,x,z){
+if(o.angle==null){o.vx+=x;o.vz+=z;return}
+let ds=x*sin(o.angle)-z*cos(o.angle);o.s+=ds;o.vx+=x-ds*sin(o.angle);o.vz+=z+ds*cos(o.angle)}
+function nudge(o,x,z){if(passable(o.x+x,o.z+z)){o.x+=x;o.z+=z}}
+function collide(a,b,r,ma,mb,e){
+let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)
+if(d>=r||d<1e-3)return 0
+let nx=dx/d,nz=dz/d,[ax,az]=velo(a),[bx,bz]=velo(b),rel=(bx-ax)*nx+(bz-az)*nz,wa=mb/(ma+mb)
+nudge(a,-nx*(r-d)*wa,-nz*(r-d)*wa);nudge(b,nx*(r-d)*(1-wa),nz*(r-d)*(1-wa))
+if(rel>=0)return 0
+let j=-(1+e)*rel/(1/ma+1/mb)
+push(a,-nx*j/ma,-nz*j/ma);push(b,nx*j/mb,nz*j/mb)
+return -rel}
+function crash(a,b){
+let hit=collide(a,b,3.4,1,1,.9);if(!hit)return
+let d=Math.hypot(b.x-a.x,b.z-a.z)||1,nx=(b.x-a.x)/d,nz=(b.z-a.z)/d
+if(a.boost)push(b,nx*hit*.8,nz*hit*.8)
+if(b.boost)push(a,-nx*hit*.8,-nz*hit*.8)
+a.spin-=hit*.05*(nx*cos(a.angle)+nz*sin(a.angle));b.spin+=hit*.05*(nx*cos(b.angle)+nz*sin(b.angle))}
+function slide(o,dt,drag,r){
+let f=exp(-drag*dt);o.vx*=f;o.vz*=f
+if(Math.hypot(o.vx,o.vz)<.05)o.vx=o.vz=0
+let dx=o.vx*dt,dz=o.vz*dt
+if(passable(o.x+dx+Math.sign(dx)*r,o.z))o.x+=dx;else o.vx*=-.7
+if(passable(o.x,o.z+dz+Math.sign(dz)*r))o.z+=dz;else o.vz*=-.7}
+function knock(p,hit,now){
+if(!hit)return
+p.t=now
+if(hit>1.5&&!p.down){p.down=true;p.h=Math.atan2(p.vx,-p.vz)}}
+function playTick(m,dt){
+let cars=m.list.filter(a=>!a.out),now=m.sim
+for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)crash(cars[i],cars[j])
+for(let b of m.balls){
+slide(b,dt,.5,2.5)
+let v=Math.hypot(b.vx,b.vz);if(v>.5)b.h=Math.atan2(b.vx,-b.vz);b.r-=v*dt/2.5
+for(let a of cars)if(collide(a,b,4.2,1,.3,.8))b.by=a.id
+for(let c of m.balls)if(c!==b)collide(b,c,5,.3,.3,.8)
+let i=Math.floor(b.x/100),j=Math.floor(b.z/100)
+if(isPark(i,j)&&abs(b.x-i*100-50)<14&&b.z>j*100+53&&b.z<j*100+71){
+let a=m.list.find(q=>q.id===b.by);if(a)a.goals=(a.goals||0)+1
+Object.assign(b,{x:b.hx,z:b.hz,vx:0,vz:0,g:a?a.name:'',gt:now,by:null})}}
+for(let p of m.props){
+if(p.vx||p.vz)slide(p,dt,2.2,.3)
+for(let a of cars)knock(p,collide(a,p,1.7+R[p.k],1,.05,.3),now)
+for(let b of m.balls)knock(p,collide(b,p,2.5+R[p.k],.3,.05,.4),now)
+if(p.t&&now-p.t>30000)Object.assign(p,{x:p.hx,z:p.hz,vx:0,vz:0,h:0,down:false,t:0})}
+for(let p of m.props)if(Math.hypot(p.vx,p.vz)>1.5)for(let q of m.props)if(q!==p)knock(q,collide(p,q,R[p.k]+R[q.k],.05,.05,.5),now)}
+function playState(m){return {
+balls:m.balls.map(b=>[r2(b.x),r2(b.z),r2(b.vx),r2(b.vz),r2(b.h),r2(b.r),b.g,b.gt]),
+props:m.props.flatMap((p,i)=>p.t||p.down||p.x!==p.hx||p.z!==p.hz?[[i,r2(p.x),r2(p.z),r2(p.h),p.down?1:0]]:[])}}
+function syncPlay(m,data){
+if(Array.isArray(data.balls))m.balls=data.balls.slice(0,12).filter(b=>Array.isArray(b)&&b.slice(0,6).every(Number.isFinite)).map(([x,z,vx,vz,h,r,g,gt])=>({x,z,vx,vz,h,r,g:clean(g),gt:Number(gt)||0}))
+m.props??=layout()
+for(let p of m.props)Object.assign(p,{x:p.hx,z:p.hz,h:0,down:false})
+if(Array.isArray(data.props))for(let e of data.props){let p=Array.isArray(e)&&Number.isInteger(e[0])&&m.props[e[0]];if(p&&e.slice(1,4).every(Number.isFinite))Object.assign(p,{x:e[1],z:e[2],h:e[3],down:!!e[4]})}}
+let playMesh
+function buildPlay(){
+playMesh={}
+block(0,.05,0,.8,.1,.8,0xff6a1a);block(0,.32,0,.52,.44,.52,0xff6a1a);block(0,.6,0,.38,.12,.38,0xffffff);block(0,.78,0,.24,.26,.24,0xff6a1a);playMesh.cone=upload()
+block(0,.65,0,.6,1.3,.6,0xf4f1ff);block(0,1.05,0,.64,.09,.64,0xff2f55);ball(0,1.5,0,.3,.3,.3,0xf4f1ff);playMesh.pin=upload()
+block(0,.55,0,1,1.1,1,0x2f8f62);block(0,1.16,0,1.12,.12,1.12,0x1d5c40);playMesh.bin=upload()
+let cols=[0xff426a,0xffffff,0x50ceff,0xffffff,0xffae31,0xffffff,0xb2ff38,0xffffff],at=(a,b)=>[2.5*cos(a)*cos(b),2.5*sin(b),2.5*sin(a)*cos(b)]
+for(let i=0;i<32;i++)for(let j=-8;j<8;j++){let a=i*pi/16,b=j*pi/16,s=pi/16;quad(cols[i>>2],at(a,b),at(a+s,b),at(a+s,b+s),at(a,b+s),1+.12*sin(b))}
+playMesh.ball=upload()}
 let districts
 function buildTown(){
 districts=[]
@@ -269,8 +349,12 @@ block(px+15.6*u,2,pz,.25,1.2,15,accent)}
 districts.push(upload())}}
 function townView(m){
 if(!districts)buildTown()
+if(!playMesh)buildPlay()
 for(let o of districts)draw(o)
 onlineDraw()
+let lag=m.host?0:min(.065,(performance.now()-m.lastPacket)/1000)
+for(let b of m.balls||[])draw(playMesh.ball,[b.x+b.vx*lag,2.5,b.z+b.vz*lag],b.h,1,b.r)
+for(let p of m.props||[])draw(playMesh[p.k],[p.x,p.down?R[p.k]:0,p.z],p.h,1,p.down?-pi/2:0)
 let a=m.list.find(q=>q.id===m.me)
 hud.hidden=false;stats.textContent='Szabad autózás · '+Math.round(abs(a.s)*3.6)+' km/h';bar.style.width=nitro*100+'%'
 let q=radar.getContext('2d')
@@ -279,6 +363,7 @@ q.save();q.translate(300,300);q.scale(.68,.68)
 q.fillStyle='#543f6b'
 for(let i=-400;i<=400;i+=100){q.fillRect(i-10,-410,20,820);q.fillRect(-410,i-10,820,20)}
 for(let i=-4;i<4;i++)for(let j=-4;j<4;j++)if(isPark(i,j)){q.fillStyle='#318385';q.fillRect(i*100+10,j*100+10,80,80)}
+q.fillStyle='#fff';for(let b of m.balls||[]){q.beginPath();q.arc(b.x,b.z,8,0,2*pi);q.fill()}
 q.strokeStyle='#c2fbce';q.lineWidth=2;q.beginPath();q.arc(a.x,a.z,65,0,2*pi);q.stroke()
 for(let p of m.list)if(!p.out){
 q.save();q.translate(p.x,p.z);q.rotate(p.angle);q.fillStyle=palette[p.id];q.strokeStyle='#151226';q.lineWidth=3
@@ -286,8 +371,9 @@ q.beginPath();q.moveTo(0,-21);q.lineTo(14,15);q.lineTo(0,9);q.lineTo(-14,15);q.c
 if(a===p){q.strokeStyle='white';q.stroke()}q.restore()}
 q.restore()}
 function rideUI(m,a){
-signal.hidden=true;live.hidden=m.solo
-live.textContent=m.list.filter(q=>!q.out).map(q=>(q.id===m.me?'▶ ':'')+q.name+'  '+(q===a?'':Math.round(distanceTo(a,q,true))+' m')).join('\n')
+let goal=(m.balls||[]).find(b=>b.gt>0&&m.elapsed-b.gt<2500)
+signal.hidden=!goal;if(goal)signal.textContent='GÓL!'+(goal.g?' · '+goal.g:'');live.hidden=m.solo
+live.textContent=m.list.filter(q=>!q.out).map(q=>(q.id===m.me?'▶ ':'')+q.name+(q.goals?' · '+q.goals+' gól':'')+'  '+(q===a?'':Math.round(distanceTo(a,q,true))+' m')).join('\n')
 v=abs(a.s);turn=a.t;boost=a.boost;nitro=a.n}
 
 function distanceTo(a,b,free){return free?Math.hypot(a.x-b.x,a.z-b.z):Math.hypot(bend(a.d)+a.x-bend(b.d)-b.x,a.d-b.d)}
