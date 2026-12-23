@@ -39,13 +39,13 @@ function disconnect(m){clearTimeout(m.timer);clearInterval(m.pulse);if(m.peer)m.
 function quit(msg=''){
 let m=mp;if(!m)return
 stopTalk(m);mp=null;disconnect(m);document.body.classList.remove('online','racing');room.hidden=live.hidden=signal.hidden=true;pauseBtn.textContent='Ⅱ'
-if(m.mode!=='setup'){state='menu';reset();titleText.innerHTML='FEJ<em>VESZTVE</em>';kicker.textContent='ÉJSZAKAI SPRINT　 /　 4,2 KM';desc.innerHTML='W A S D vagy nyilak　·　Szóköz – nitró<br>P – szünet és fotómód　·　R – új verseny';photoBtn.hidden=true;go.textContent='Rajt　▶';audioUpdate()}
+if(m.mode!=='setup'){state='menu';reset();titleText.innerHTML='FEJ<em>VESZTVE</em>';kicker.textContent='ÉJSZAKAI SPRINT　 /　 4,2 KM';desc.innerHTML='W A S D vagy nyilak　·　Shift – nitró　·　Szóköz – kézifék<br>P – szünet és fotómód　·　R – új verseny';photoBtn.hidden=true;go.textContent='Rajt　▶';audioUpdate()}
 menu.hidden=false;camNote.textContent=msg;releaseKeys()
 if(location.hash.startsWith('#szoba='))history.replaceState(null,'',location.pathname+location.search)}
 function releaseKeys(){for(let k in keys)keys[k]=false}
 by('exitRoom').onclick=()=>quit()
 function fail(m,s){if(mp!==m)return;quit(s);openRoom(m.free);netMsg.textContent=s}
-function player(id,name){return {id,name,d:0,x:0,s:0,n:1,t:0,boost:false,done:0,out:false}}
+function player(id,name){return {id,name,d:0,x:0,s:0,n:1,t:0,angle:Math.atan(slope(0)),vx:0,vz:0,w:0,boost:false,done:0,out:false}}
 function send(conn,data){if(conn?.open)try{conn.send(data)}catch{}}
 function publish(m,data){for(let conn of m.links.values())send(conn,data)}
 function standings(m){return [...m.list].sort((a,b)=>Number(a.out)-Number(b.out)||b.d-a.d||a.done-b.done||a.id-b.id)}
@@ -77,7 +77,7 @@ id=[1,2,3,4].find(n=>!m.links.has(n));m.links.set(id,conn);m.list.push(player(id
 if(m.mode==='lobby')syncLobby(m);else{spawnRide(m.list.at(-1));sendFrame(m,false)}return}
 let racer=m.list.find(a=>a.id===id)
 if(!racer||racer.out)return
-if(data.kind==='control'&&Number.isFinite(data.turn)){m.controls[id]={dir:max(-1,min(1,data.turn)),gas:!!data.gas,brake:!!data.brake,nos:!!data.nos,auto:!!data.auto,at:performance.now()}}
+if(data.kind==='control'&&Number.isFinite(data.turn)){m.controls[id]={dir:max(-1,min(1,data.turn)),gas:!!data.gas,brake:!!data.brake,nos:!!data.nos,hb:!!data.hb,auto:!!data.auto,stop:!!data.stop,at:performance.now()}}
 })
 conn.on('close',()=>{clearTimeout(deadline);if(mp!==m||m.links.get(id)!==conn)return
 m.links.delete(id);let a=m.list.find(q=>q.id===id)
@@ -120,21 +120,11 @@ m.lastPacket=performance.now();m.elapsed=data.elapsed;displayRace(m)
 if(data.end)endRace(m)}
 })})}
 by('createRoom').onclick=()=>connectRoom(true);by('joinRoom').onclick=()=>connectRoom(false)
-function controls(){
-let valid=!tracking||face&&performance.now()-lastSeen<500
-return {dir:tracking?(valid?steer:0):Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),gas:tracking?!!valid:!!(keys.KeyW||keys.ArrowUp),brake:tracking?!valid:!!(keys.KeyS||keys.ArrowDown),nos:tracking?!!(valid&&mouth):!!keys.Space,auto:!!(tracking&&valid)}}
 function simulate(a,u,dt,ms){
 if(a.out||a.done)return
-a.t+=(u.dir-a.t)*min(1,dt*9);a.boost=u.nos&&a.n>.01&&a.s>5&&!u.brake
-a.n=cl(a.n+dt*(a.boost?-.25:u.nos?0:.043))
-a.s=max(0,a.s+dt*(u.brake?-31:a.boost?25:u.gas?15-a.s*.247:-7))
-a.s=u.auto?(a.boost?84:61):min(a.s,a.boost?84:max(61,a.s-15*dt))
-let curve=(slope(a.d+8)-slope(a.d))/8
-a.x+=dt*(a.t*min(11,a.s*.65)-curve*a.s*a.s*.19)
-if(abs(a.x)>6.35){a.x=Math.sign(a.x)*6.35;if(!u.auto)a.s=max(0,a.s-23*dt)}
-a.d+=a.s*dt
-if(a.d>=finish){a.done=ms-1000*(a.d-finish)/a.s;a.d=finish;a.s=0;a.boost=false}}
-function begin(m){
+raceStep(a,u,dt)
+if(a.d>=finish){a.done=ms-1000*(a.d-finish)/max(1,-a.vz);a.d=finish;a.vx=a.vz=a.w=a.s=0;a.boost=false}}
+function begin(m){clearFx()
 radar.hidden=!m.free;talk.hidden=!!m.solo;by('shareRide').hidden=!m.free;m.quiet=false;listen.textContent='Hangok némítása';talkInfo.textContent='Beszéd · 65 m';if(!onlineCars)onlineCars=palette.map(col=>vehicle(col,true))
 state='run';m.mode='race';m.lastPacket=performance.now();m.elapsed=-3000;m.sent=0;room.hidden=true;menu.hidden=true;pauseBtn.textContent='Kilépés';document.body.classList.add('racing');releaseKeys();audioUpdate()}
 launch.onclick=()=>{
@@ -147,7 +137,7 @@ function sendFrame(m,end){publish(m,{kind:'frame',elapsed:m.elapsed,list:m.list,
 function displayRace(m){
 let a=m.list.find(q=>q.id===m.me),ordered=standings(m)
 if(m.free){rideUI(m,a);return}
-D=a.d;X=a.x;v=a.s;turn=a.t;boost=a.boost;nitro=a.n;rank=ordered.indexOf(a)+1;time=max(0,m.elapsed/1000)
+D=a.d;X=a.x;v=Math.hypot(a.vx,a.vz);boost=a.boost;nitro=a.n;rank=ordered.indexOf(a)+1;time=max(0,m.elapsed/1000)
 signal.hidden=false
 signal.textContent=m.elapsed<0?Math.ceil(-m.elapsed/1000):a.done?'CÉL · '+(a.done/1000).toFixed(2)+' mp':m.elapsed<750?'RAJT!':tracking&&!face?'Nincs arckép':''
 live.hidden=false;live.textContent=ordered.map((q,i)=>(i+1)+'. '+q.name+(q.id===m.me?' ◀':'')+'  '+(q.out?'kilépett':q.done?(q.done/1000).toFixed(2)+' mp':Math.floor(q.d)+' m')).join('\n')}
@@ -160,11 +150,11 @@ if(now-m.sent>=33){let u=controls();send(m.conn,{kind:'control',turn:u.dir,...u}
 if(m.free){
 let lag=min(.065,(now-m.lastPacket)/1000)
 for(let q of m.list){q.rawX??=q.x;q.rawZ??=q.z
-let x=q.rawX+(sin(q.angle)*q.s+(q.vx||0))*lag,z=q.rawZ+(-cos(q.angle)*q.s+(q.vz||0))*lag
+let x=q.rawX+q.vx*lag,z=q.rawZ+q.vz*lag
 if(passable(x,z)){q.x=x;q.z=z}}
 return}
 let lag=min(.09,(now-m.lastPacket)/1000)
-for(let q of m.list)q.predicted=min(finish,q.d+lag*q.s)
+for(let q of m.list)q.predicted=min(finish,q.d-lag*min(0,q.vz))
 D=m.list.find(q=>q.id===m.me).predicted
 return}
 m.elapsed=now-m.zero
@@ -205,7 +195,7 @@ radar.onclick=()=>radar.classList.toggle('big')
 by('shareRide').onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#szoba='+mp.code);talkInfo.textContent='Meghívó másolva';setTimeout(()=>{if(mp)talkInfo.textContent=''},1800)}catch{prompt('Szobakód',mp.code)}}
 by('solo').onclick=()=>{
 let m=mp;m.solo=m.host=true;m.list=[player(0,clean(nick.value)||'Pilóta')];m.controls={};audioStart();m.mode='lobby';launch.disabled=false;launch.click()}
-function spawnRide(a){return Object.assign(a,{x:(a.id-2)*3.2,z:23,angle:0,d:0,vx:0,vz:0,spin:0})}
+function spawnRide(a){return Object.assign(a,{x:(a.id-2)*3.2,z:23,angle:0,d:0,vx:0,vz:0,w:0})}
 const isPark=(i,j)=>(i===-1&&j===-1)||(i===2&&j===1)||(i===-3&&j===2)||(i===1&&j===-3)
 function passable(x,z){
 if(Math.max(abs(x),abs(z))>411)return false
@@ -214,21 +204,13 @@ if(isPark(i,j))return !(abs(abs(x-i*100-50)-16)<2.1&&min(abs(z-j*100-50),abs(z-j
 return abs(x-Math.round(x/100)*100)<10.3||abs(z-Math.round(z/100)*100)<10.3}
 function cruise(a,u,dt){
 if(a.out)return
-a.t+=(u.dir-a.t)*min(1,dt*8)
 a.boost=!!(u.nos&&a.n>.015&&a.s>2&&!u.brake)
 a.n=cl(a.n+dt*(a.boost?-.22:u.nos?0:.065))
-if(u.stop)a.s=0
-else if(u.brake)a.s=max(-13,a.s-(a.s>0?32:9)*dt)
-else if(u.gas||a.boost)a.s=min(a.boost?61:42,a.s+dt*(a.boost?25:14))
-else a.s=Math.sign(a.s)*max(0,abs(a.s)-dt*7)
-a.spin=max(-5,min(5,(a.spin||0)*exp(-3*dt)))
-a.angle+=a.t*Math.sign(a.s)*min(1.95,abs(a.s)*.19)*dt+a.spin*dt
-let f=exp(-2.4*dt);a.vx=(a.vx||0)*f;a.vz=(a.vz||0)*f
-let dx=(sin(a.angle)*a.s+a.vx)*dt,dz=(-cos(a.angle)*a.s+a.vz)*dt
-let blocked=false
-if(passable(a.x+dx,a.z))a.x+=dx;else{blocked=true;a.vx*=-.4}
-if(passable(a.x,a.z+dz))a.z+=dz;else{blocked=true;a.vz*=-.4}
-if(blocked)a.s*=.84
+drive(a,u,dt,42)
+let dx=a.vx*dt,dz=a.vz*dt,hit=0
+if(passable(a.x+dx,a.z))a.x+=dx;else{hit=abs(a.vx);a.vx*=-.3}
+if(passable(a.x,a.z+dz))a.z+=dz;else{hit=max(hit,abs(a.vz));a.vz*=-.3}
+if(hit){a.w*=.7;if(hit>1.5)a.knock=(a.knock||0)+1}
 a.d+=a.s*dt}
 const parks=[[-1,-1],[2,1],[-3,2],[1,-3]],R={pin:.4,cone:.4,bin:.6},propDot={pin:'#ff2f55',cone:'#ff6a1a',bin:'#3fd08a'},r2=v=>Math.round(v*100)/100
 function layout(){
@@ -241,10 +223,8 @@ return list}
 function playInit(m){
 m.balls=parks.map(([i,j])=>({hx:i*100+50,hz:j*100+28,x:i*100+50,z:j*100+28,vx:0,vz:0,h:0,r:0,g:'',gt:0}))
 m.props=layout()}
-function velo(o){return o.angle==null?[o.vx,o.vz]:[sin(o.angle)*o.s+o.vx,-cos(o.angle)*o.s+o.vz]}
-function push(o,x,z){
-if(o.angle==null){o.vx+=x;o.vz+=z;return}
-let ds=x*sin(o.angle)-z*cos(o.angle);o.s+=ds;o.vx+=x-ds*sin(o.angle);o.vz+=z+ds*cos(o.angle)}
+function velo(o){return [o.vx,o.vz]}
+function push(o,x,z){o.vx+=x;o.vz+=z}
 function nudge(o,x,z){if(passable(o.x+x,o.z+z)){o.x+=x;o.z+=z}}
 function collide(a,b,r,ma,mb,e){
 let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)
@@ -260,7 +240,7 @@ let hit=collide(a,b,3.4,1,1,.9);if(!hit)return
 let d=Math.hypot(b.x-a.x,b.z-a.z)||1,nx=(b.x-a.x)/d,nz=(b.z-a.z)/d
 if(a.boost)push(b,nx*hit*.8,nz*hit*.8)
 if(b.boost)push(a,-nx*hit*.8,-nz*hit*.8)
-a.spin-=hit*.05*(nx*cos(a.angle)+nz*sin(a.angle));b.spin+=hit*.05*(nx*cos(b.angle)+nz*sin(b.angle))}
+a.w-=hit*.05*(nx*cos(a.angle)+nz*sin(a.angle));b.w+=hit*.05*(nx*cos(b.angle)+nz*sin(b.angle))}
 function slide(o,dt,drag,r){
 let f=exp(-drag*dt);o.vx*=f;o.vz*=f
 if(Math.hypot(o.vx,o.vz)<.05)o.vx=o.vz=0
@@ -356,7 +336,7 @@ let lag=m.host?0:min(.065,(performance.now()-m.lastPacket)/1000)
 for(let b of m.balls||[])draw(playMesh.ball,[b.x+b.vx*lag,2.5,b.z+b.vz*lag],b.h,1,b.r)
 for(let p of m.props||[])draw(playMesh[p.k],[p.x,p.down?R[p.k]:0,p.z],p.h,1,p.down?-pi/2:0)
 let a=m.list.find(q=>q.id===m.me)
-hud.hidden=false;stats.textContent='Szabad autózás · '+Math.round(abs(a.s)*3.6)+' km/h';bar.style.width=nitro*100+'%'
+hud.hidden=false;stats.textContent='Szabad autózás · '+Math.round(Math.hypot(a.vx,a.vz)*3.6)+' km/h'+driftText();bar.style.width=nitro*100+'%'
 let q=radar.getContext('2d')
 q.fillStyle='#141327ef';q.fillRect(0,0,600,600)
 q.save();q.translate(300,300);q.scale(.68,.68)
@@ -375,7 +355,7 @@ function rideUI(m,a){
 let goal=(m.balls||[]).find(b=>b.gt>0&&m.elapsed-b.gt<2500)
 signal.hidden=!goal;if(goal)signal.textContent='GÓL!'+(goal.g?' · '+goal.g:'');live.hidden=m.solo
 live.textContent=m.list.filter(q=>!q.out).map(q=>(q.id===m.me?'▶ ':'')+q.name+(q.goals?' · '+q.goals+' gól':'')+'  '+(q===a?'':Math.round(distanceTo(a,q,true))+' m')).join('\n')
-v=abs(a.s);turn=a.t;boost=a.boost;nitro=a.n}
+v=Math.hypot(a.vx,a.vz);boost=a.boost;nitro=a.n}
 
 function distanceTo(a,b,free){return free?Math.hypot(a.x-b.x,a.z-b.z):Math.hypot(bend(a.d)+a.x-bend(b.d)-b.x,a.d-b.d)}
 function voiceLevel(m,id){
