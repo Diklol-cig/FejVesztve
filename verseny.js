@@ -16,7 +16,7 @@ body.online aside,body.online:not(.racing) #touch{display:none!important}body.on
 @media(max-width:740px){#live{top:26%;font-size:10px}body.online:not(.racing) #camBox{display:none}}
 </style>
 <section hidden id="room"><small>FEJVESZTVE　/　2–5 JÁTÉKOS</small><h2 id="roomTitle">Baráti verseny</h2>
-<div id="setup"><p>Versenyzőnév</p><input id="nick" autocomplete="off" maxlength="16" placeholder="Becenév"><button class="party" id="createRoom">Szoba létrehozása</button><p>Vagy lépj be egy barátodhoz</p><input id="code" maxlength="12" placeholder="Szobakód" autocomplete="off"><button id="joinRoom">Csatlakozás</button><p>Közvetlen kapcsolat a játékosok között. Csak barátokkal oszd meg a meghívót. A házigazda tartsa nyitva és aktívan a játékot.</p></div>
+<div id="setup"><p>Versenyzőnév</p><input id="nick" autocomplete="off" maxlength="16" placeholder="Becenév"><button id="solo">Egyedül</button><button class="party" id="createRoom">Szoba létrehozása</button><p>Vagy lépj be egy barátodhoz</p><input id="code" maxlength="12" placeholder="Szobakód" autocomplete="off"><button id="joinRoom">Csatlakozás</button><p>Közvetlen kapcsolat a játékosok között. Csak barátokkal oszd meg a meghívót. A házigazda tartsa nyitva és aktívan a játékot.</p></div>
 <div hidden id="lobby"><div id="inviteBox"><strong id="roomId"></strong>　<button id="copyInvite">Meghívó másolása</button></div><div id="roster"></div><button id="launch" class="party">Közös rajt</button></div>
 <p id="netMsg" role="status"></p><button id="exitRoom">Vissza</button></section>
 <div id="signal" hidden></div><div id="live" hidden></div>`)
@@ -24,10 +24,13 @@ const room=by('room'),setup=by('setup'),lobby=by('lobby'),nick=by('nick'),code=b
 const palette=['#b2ff38','#ff426a','#50ceff','#ffae31','#b287ff']
 let onlineCars=null
 function token(){return Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')}
-function openRoom(){
+function openRoom(free=false){
 if(!ready||mp||state==='run'||state==='photo')return
 if(tracking&&(!neutral||!face)){camNote.textContent='Előbb állítsd be a középállást.';return}
-mp={mode:'setup',links:new Map(),list:[],me:0,host:false,peer:null}
+free=free===true
+by('solo').hidden=!free;by('roomTitle').textContent=free?'Szabad autózás':'Baráti verseny'
+by('createRoom').textContent=free?'Közös város':'Szoba létrehozása'
+mp={free,rx:new Map(),tx:new Map(),retry:new Map(),mode:'setup',links:new Map(),list:[],me:0,host:false,peer:null}
 menu.hidden=true;room.hidden=false;setup.hidden=false;lobby.hidden=true;netMsg.textContent='';by('exitRoom').textContent='Vissza'
 document.body.classList.add('online');nick.focus()}
 mpButton.onclick=openRoom
@@ -35,13 +38,13 @@ room.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){e.stopPropaga
 function disconnect(m){clearTimeout(m.timer);clearInterval(m.pulse);if(m.peer)m.peer.destroy()}
 function quit(msg=''){
 let m=mp;if(!m)return
-mp=null;disconnect(m);document.body.classList.remove('online','racing');room.hidden=live.hidden=signal.hidden=true;pauseBtn.textContent='Ⅱ'
+stopTalk(m);mp=null;disconnect(m);document.body.classList.remove('online','racing');room.hidden=live.hidden=signal.hidden=true;pauseBtn.textContent='Ⅱ'
 if(m.mode!=='setup'){state='menu';reset();titleText.innerHTML='FEJ<em>VESZTVE</em>';kicker.textContent='ÉJSZAKAI SPRINT　 /　 4,2 KM';desc.innerHTML='W A S D vagy nyilak　·　Szóköz – nitró<br>P – szünet és fotómód　·　R – új verseny';photoBtn.hidden=true;go.textContent='Rajt　▶';audioUpdate()}
 menu.hidden=false;camNote.textContent=msg;releaseKeys()
 if(location.hash.startsWith('#szoba='))history.replaceState(null,'',location.pathname+location.search)}
 function releaseKeys(){for(let k in keys)keys[k]=false}
 by('exitRoom').onclick=()=>quit()
-function fail(m,s){if(mp!==m)return;quit(s);openRoom();netMsg.textContent=s}
+function fail(m,s){if(mp!==m)return;quit(s);openRoom(m.free);netMsg.textContent=s}
 function player(id,name){return {id,name,d:0,x:0,s:0,n:1,t:0,boost:false,done:0,out:false}}
 function send(conn,data){if(conn?.open)try{conn.send(data)}catch{}}
 function publish(m,data){for(let conn of m.links.values())send(conn,data)}
@@ -49,7 +52,7 @@ function standings(m){return [...m.list].sort((a,b)=>Number(a.out)-Number(b.out)
 function showRoom(m){
 room.hidden=false;setup.hidden=true;lobby.hidden=false;signal.hidden=live.hidden=true;document.body.classList.remove('racing')
 let end=m.mode==='end'
-by('roomTitle').textContent=end?'Eredmények':'Rajtrács'
+by('roomTitle').textContent=m.free?'Közös város':end?'Eredmények':'Rajtrács'
 by('roomId').textContent=m.code;by('exitRoom').textContent=m.host?'Szoba bezárása':'Kilépés'
 by('inviteBox').hidden=end
 let rows=by('roster');rows.replaceChildren()
@@ -57,9 +60,9 @@ standings(m).forEach((a,i)=>{let row=document.createElement('div'),name=document
 name.style.color=palette[a.id];name.textContent=(end?(i+1)+'. ':'')+a.name+(a.id===m.me?' · te':'')
 info.textContent=a.out?'Kilépett':end?(a.done?(a.done/1000).toFixed(2)+' mp':'Nem ért célba'):a.id===0?'Házigazda':'Készen áll'
 row.append(name,info);rows.append(row)})
-launch.hidden=!m.host;launch.disabled=m.list.filter(a=>!a.out).length<2;launch.textContent=end?'Visszavágó':'Közös rajt'
-netMsg.textContent=m.host?(launch.disabled?'Várakozás egy barátra…':'Mindenki bent van? Indíthatod a versenyt.'):'A házigazda indítja a futamot.'}
-function syncLobby(m){publish(m,{kind:'lobby',list:m.list,mode:m.mode});showRoom(m)}
+launch.hidden=!m.host;launch.disabled=!m.free&&m.list.filter(a=>!a.out).length<2;launch.textContent=m.free?'Autózás indítása':end?'Visszavágó':'Közös rajt'
+netMsg.textContent=m.free?(m.host?'Indulhatsz most is. A barátaid később is beléphetnek.':'Várakozás a házigazdára…'):m.host?(launch.disabled?'Várakozás egy barátra…':'Mindenki bent van? Indíthatod a versenyt.'):'A házigazda indítja a futamot.'}
+function syncLobby(m){publish(m,{kind:'lobby',free:m.free,list:m.list,mode:m.mode});showRoom(m)}
 by('copyInvite').onclick=async()=>{let url=location.href.split('#')[0]+'#szoba='+mp.code;try{await navigator.clipboard.writeText(url);netMsg.textContent='Meghívó a vágólapon.'}catch{prompt('Meghívó linkje',url)}}
 function clean(s){return String(s||'').replace(/[\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,16)}
 function accept(m,conn){
@@ -69,8 +72,9 @@ if(mp!==m||!data)return
 if(id<0){
 if(data.kind!=='hello')return
 clearTimeout(deadline)
-if(m.mode!=='lobby'||m.list.length>=5){send(conn,{kind:'no',reason:m.mode==='lobby'?'A szoba megtelt.':'A verseny már elindult.'});setTimeout(()=>conn.close(),500);return}
-id=[1,2,3,4].find(n=>!m.links.has(n));m.links.set(id,conn);m.list.push(player(id,clean(data.name)||'Pilóta '+(id+1)));send(conn,{kind:'welcome',id});syncLobby(m);return}
+if((m.mode!=='lobby'&&!(m.free&&m.mode==='race'))||m.list.length>=5){send(conn,{kind:'no',reason:m.mode==='lobby'?'A szoba megtelt.':'A verseny már elindult.'});setTimeout(()=>conn.close(),500);return}
+id=[1,2,3,4].find(n=>!m.links.has(n));m.links.set(id,conn);m.list.push(player(id,clean(data.name)||'Pilóta '+(id+1)));m.list.at(-1).pid=conn.peer;send(conn,{kind:'welcome',id,free:m.free})
+if(m.mode==='lobby')syncLobby(m);else{spawnRide(m.list.at(-1));sendFrame(m,false)}return}
 let racer=m.list.find(a=>a.id===id)
 if(!racer||racer.out)return
 if(data.kind==='control'&&Number.isFinite(data.turn)){m.controls[id]={dir:max(-1,min(1,data.turn)),gas:!!data.gas,brake:!!data.brake,nos:!!data.nos,auto:!!data.auto,at:performance.now()}}
@@ -78,7 +82,7 @@ if(data.kind==='control'&&Number.isFinite(data.turn)){m.controls[id]={dir:max(-1
 conn.on('close',()=>{clearTimeout(deadline);if(mp!==m||m.links.get(id)!==conn)return
 m.links.delete(id);let a=m.list.find(q=>q.id===id)
 if(m.mode==='lobby'){m.list=m.list.filter(q=>q.id!==id);syncLobby(m)}
-else if(a&&!a.done)a.out=true
+else if(m.free){m.list=m.list.filter(q=>q.id!==id);delete m.controls[id]}else if(a&&!a.done)a.out=true
 if(m.mode==='end')syncLobby(m)})
 conn.on('error',()=>conn.close())}
 function connectRoom(host){
@@ -87,16 +91,17 @@ if(typeof Peer==='undefined'){netMsg.textContent='Hiányzik a peerjs.min.js fáj
 m.code=host?token():code.value.trim().toUpperCase()
 if(!/^[A-Z2-9]{10}$/.test(m.code)){netMsg.textContent='Írd be a 10 karakteres szobakódot.';return}
 audioStart();m.host=host;m.mode='connecting';m.controls={};setup.hidden=true;netMsg.textContent='Kapcsolódás…'
-let name=clean(nick.value),addr='fejv3-'+m.code
+let name=clean(nick.value),addr='fejv4-'+m.code
 if(!window.isSecureContext){fail(m,'Nyisd meg a játékot HTTPS-kapcsolattal.');return}
 let peer=m.peer=new Peer(host?addr:'fv-'+crypto.randomUUID(),{host:'0.peerjs.com',port:443,secure:true,path:'/',debug:0})
 m.timer=setTimeout(()=>fail(m,'Nem jött létre a kapcsolat. Próbáljatok másik hálózatot.'),22000)
 peer.on('error',e=>{if(mp!==m)return;if(m.mode==='connecting')fail(m,e.type==='peer-unavailable'?'Nem található a szoba. Ellenőrizd a kódot.':'Kapcsolati hiba. Próbáld újra.');else if(m.mode==='lobby'&&e.type==='network')netMsg.textContent='A szobaközvetítő nem elérhető.'})
 peer.on('disconnected',()=>{if(mp===m&&!peer.destroyed)setTimeout(()=>{if(mp===m&&peer.disconnected&&!peer.destroyed)peer.reconnect()},1500)})
+peer.on('call',call=>voiceEntry(m,call))
 peer.on('connection',conn=>{if(host&&mp===m)accept(m,conn);else conn.close()})
 peer.on('open',()=>{
 if(mp!==m)return
-if(host){clearTimeout(m.timer);m.mode='lobby';m.list=[player(0,name||'Házigazda')];showRoom(m);return}
+if(host){clearTimeout(m.timer);m.mode='lobby';m.list=[player(0,name||'Házigazda')];m.list[0].pid=peer.id;showRoom(m);return}
 let conn=m.conn=peer.connect(addr,{reliable:true,serialization:'json'})
 conn.on('open',()=>send(conn,{kind:'hello',name}))
 conn.on('close',()=>fail(m,'A házigazda bezárta a szobát vagy megszakadt a kapcsolat.'))
@@ -104,7 +109,7 @@ conn.on('error',()=>fail(m,'Megszakadt a kapcsolat.'))
 conn.on('data',data=>{
 if(mp!==m||!data)return
 if(data.kind==='no')return fail(m,data.reason)
-if(data.kind==='welcome'){m.me=data.id;clearTimeout(m.timer)}
+if(data.kind==='welcome'){m.me=data.id;m.free=!!data.free;clearTimeout(m.timer)}
 if(!Array.isArray(data.list)||data.list.length>5||!data.list.some(a=>a.id===m.me))return
 m.list=data.list
 if(data.kind==='lobby'){m.mode=data.mode;showRoom(m)}
@@ -129,37 +134,46 @@ if(abs(a.x)>6.35){a.x=Math.sign(a.x)*6.35;if(!u.auto)a.s=max(0,a.s-23*dt)}
 a.d+=a.s*dt
 if(a.d>=finish){a.done=ms-1000*(a.d-finish)/a.s;a.d=finish;a.s=0;a.boost=false}}
 function begin(m){
-if(!onlineCars)onlineCars=palette.map(col=>vehicle(col,true))
+radar.hidden=!m.free;talk.hidden=!!m.solo;by('shareRide').hidden=!m.free;m.quiet=false;listen.textContent='Hangok némítása';talkInfo.textContent='Beszéd · 65 m';if(!onlineCars)onlineCars=palette.map(col=>vehicle(col,true))
 state='run';m.mode='race';m.lastPacket=performance.now();m.elapsed=-3000;m.sent=0;room.hidden=true;menu.hidden=true;pauseBtn.textContent='Kilépés';document.body.classList.add('racing');releaseKeys();audioUpdate()}
 launch.onclick=()=>{
 let m=mp;if(!m?.host||launch.disabled)return
-m.list=m.list.filter(a=>a.id===0||m.links.has(a.id)).map((a,i)=>Object.assign(player(a.id,a.name),{x:(i-(m.links.size)/2)*2.65}))
+m.list=m.list.filter(a=>a.id===0||m.links.has(a.id)).map((a,i)=>Object.assign(player(a.id,a.name),{pid:a.pid,x:(i-(m.links.size)/2)*2.65}))
+if(m.free){m.list.forEach(spawnRide);m.controls={};begin(m);m.zero=performance.now();m.sim=0;sendFrame(m,false);displayRace(m);return}
 if(m.list.length<2){m.mode='lobby';syncLobby(m);return}
 m.controls={};begin(m);m.zero=performance.now()+3000;m.sim=0;sendFrame(m,false);displayRace(m)}
 function sendFrame(m,end){publish(m,{kind:'frame',elapsed:m.elapsed,list:m.list,end})}
 function displayRace(m){
 let a=m.list.find(q=>q.id===m.me),ordered=standings(m)
+if(m.free){rideUI(m,a);return}
 D=a.d;X=a.x;v=a.s;turn=a.t;boost=a.boost;nitro=a.n;rank=ordered.indexOf(a)+1;time=max(0,m.elapsed/1000)
 signal.hidden=false
 signal.textContent=m.elapsed<0?Math.ceil(-m.elapsed/1000):a.done?'CÉL · '+(a.done/1000).toFixed(2)+' mp':m.elapsed<750?'RAJT!':tracking&&!face?'Nincs arckép':''
 live.hidden=false;live.textContent=ordered.map((q,i)=>(i+1)+'. '+q.name+(q.id===m.me?' ◀':'')+'  '+(q.out?'kilépett':q.done?(q.done/1000).toFixed(2)+' mp':Math.floor(q.d)+' m')).join('\n')}
-function endRace(m){m.mode='end';state='finish';audioUpdate();showRoom(m)}
+function endRace(m){stopTalk(m);m.mode='end';state='finish';audioUpdate();showRoom(m)}
 function raceTick(){
-let m=mp,now=performance.now()
+let m=mp,now=performance.now();voiceTick(m)
 if(!m.host){
 if(now-m.lastPacket>12000){fail(m,'A házigazda nem válaszol.');return}
 if(now-m.sent>=33){let u=controls();send(m.conn,{kind:'control',turn:u.dir,...u});m.sent=now}
+if(m.free){
+let lag=min(.065,(now-m.lastPacket)/1000)
+for(let q of m.list){q.rawX??=q.x;q.rawZ??=q.z
+let x=q.rawX+sin(q.angle)*lag*q.s,z=q.rawZ-cos(q.angle)*lag*q.s
+if(passable(x,z)){q.x=x;q.z=z}}
+return}
 let lag=min(.09,(now-m.lastPacket)/1000)
 for(let q of m.list)q.predicted=min(finish,q.d+lag*q.s)
 D=m.list.find(q=>q.id===m.me).predicted
 return}
 m.elapsed=now-m.zero
+if(m.free)m.sim=max(m.sim,m.elapsed-150)
 while(m.sim<m.elapsed){
 let delta=min(16,m.elapsed-m.sim);m.sim+=delta
 for(let a of m.list){let u=a.id===0?controls():m.controls[a.id]
-if(!u||now-u.at>900)u={dir:0,brake:true}
-simulate(a,u,delta/1000,m.sim)}}
-let end=m.list.every(a=>a.done||a.out)||m.elapsed>240000||m.list.some(a=>a.done&&m.elapsed-a.done>45000)
+if(!u||now-u.at>900)u={dir:0,brake:true,stop:true}
+if(m.free)cruise(a,u,delta/1000);else simulate(a,u,delta/1000,m.sim)}}
+let end=!m.free&&(m.list.every(a=>a.done||a.out)||m.elapsed>240000||m.list.some(a=>a.done&&m.elapsed-a.done>45000))
 if(now-m.sent>=50||end){sendFrame(m,end);m.sent=now}
 displayRace(m);if(end)endRace(m)}
 function onlineDraw(){
@@ -169,4 +183,177 @@ function inviteStart(){
 if(!ready){setTimeout(inviteStart,200);return}
 let k=location.hash.match(/^#szoba=([A-Z2-9]{10})$/i)
 if(k){code.value=k[1].toUpperCase();openRoom()}}
+
+const roamButton=document.createElement('button')
+roamButton.className='party';roamButton.textContent='Szabad autózás';mpButton.after(roamButton)
+roamButton.onclick=()=>openRoom(true)
+document.body.insertAdjacentHTML('beforeend',`<style>
+#radar{position:fixed;right:3%;top:14%;width:clamp(125px,18vw,215px);height:auto;aspect-ratio:1;border:1px solid #fff6;border-radius:14px;cursor:zoom-in}
+#radar.big{width:min(84vw,74vh);left:50%;top:50%;transform:translate(-50%,-50%);cursor:zoom-out;z-index:6}
+#talk{position:fixed;left:3%;bottom:6%;background:#141124dc;padding:7px;border-radius:10px;font:12px Arial;max-width:62vw}
+#talk button{padding:9px}#talkInfo{display:block;margin:5px}
+#mic.active{background:#b6ff40;color:#141123}
+#live{top:22%;max-width:45vw;overflow:hidden}
+#solo{background:#563dc2}
+@media(pointer:coarse){#talk{bottom:17%}}@media(max-width:650px){#talk{max-width:80vw}#radar{top:19%;width:106px}#live{top:30%}#talk button{font-size:11px;padding:6px}}
+</style><canvas id="radar" width="600" height="600" hidden></canvas>
+<div id="talk" hidden><button id="mic">Mikrofon be · V</button> <button id="listen">Hangok némítása</button> <button id="shareRide">Meghívó</button><span id="talkInfo"></span></div>`)
+const radar=by('radar'),talk=by('talk'),mic=by('mic'),listen=by('listen'),talkInfo=by('talkInfo')
+radar.onclick=()=>radar.classList.toggle('big')
+by('shareRide').onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#szoba='+mp.code);talkInfo.textContent='Meghívó másolva';setTimeout(()=>{if(mp)talkInfo.textContent=''},1800)}catch{prompt('Szobakód',mp.code)}}
+by('solo').onclick=()=>{
+let m=mp;m.solo=m.host=true;m.list=[player(0,clean(nick.value)||'Pilóta')];m.controls={};audioStart();m.mode='lobby';launch.disabled=false;launch.click()}
+function spawnRide(a){return Object.assign(a,{x:(a.id-2)*3.2,z:23,angle:0,d:0})}
+const isPark=(i,j)=>(i===-1&&j===-1)||(i===2&&j===1)||(i===-3&&j===2)||(i===1&&j===-3)
+function passable(x,z){
+if(Math.max(abs(x),abs(z))>411)return false
+let i=Math.floor(x/100),j=Math.floor(z/100)
+if(isPark(i,j))return !(abs(abs(x-i*100-50)-16)<2.1&&min(abs(z-j*100-50),abs(z-j*100-74))<2.1)
+return abs(x-Math.round(x/100)*100)<10.3||abs(z-Math.round(z/100)*100)<10.3}
+function cruise(a,u,dt){
+if(a.out)return
+a.t+=(u.dir-a.t)*min(1,dt*8)
+a.boost=!!(u.nos&&a.n>.015&&a.s>2&&!u.brake)
+a.n=cl(a.n+dt*(a.boost?-.22:u.nos?0:.065))
+if(u.stop)a.s=0
+else if(u.brake)a.s=max(-13,a.s-(a.s>0?32:9)*dt)
+else if(u.gas||a.boost)a.s=min(a.boost?61:42,a.s+dt*(a.boost?25:14))
+else a.s=Math.sign(a.s)*max(0,abs(a.s)-dt*7)
+a.angle+=a.t*Math.sign(a.s)*min(1.95,abs(a.s)*.19)*dt
+let dx=sin(a.angle)*a.s*dt,dz=-cos(a.angle)*a.s*dt
+let blocked=false
+if(passable(a.x+dx,a.z))a.x+=dx;else blocked=true
+if(passable(a.x,a.z+dz))a.z+=dz;else blocked=true
+if(blocked)a.s*=.84
+a.d+=a.s*dt}
+let districts
+function buildTown(){
+districts=[]
+block(0,-1.15,0,1800,1.9,1800,0x16416a)
+block(0,-.12,0,828,.2,828,0x302e45)
+for(let i=-4;i<=4;i++){
+let x=i*100
+for(let k of [-1,1]){
+block(x+11.7*k,.015,0,.2,.025,824,0xffddb5)
+block(0,.019,x+11.7*k,824,.025,.2,0xffddb5)
+if(i===0){block(413*k,.43,0,.4,.95,826,0x50e4df);block(0,.43,413*k,826,.95,.4,0x50e4df)}}
+for(let j=-385;j<400;j+=10)if(abs(j%100)>10&&abs(j%100)<90){
+block(x,.017,j,.2,.02,4,0xeccdc0);block(j,.017,x,4,.02,.2,0xeccdc0)}
+if(i===0)districts.push(upload())}
+districts.push(upload())
+for(let i=-4;i<4;i++){
+for(let j=-4;j<4;j++){
+let x=i*100+50,z=j*100+50,n=100*i+23*j
+let accent=[0xff557b,0x58efe6,0xffbc53,0xab87ff][(i+2*j+16)%4]
+if(isPark(i,j)){
+block(x,.002,z,75,.025,75,0x33515a)
+for(let k of [-1,1]){
+block(x+k*16,6,z,.9,12,.9,accent);block(x+k*16,6,z+24,.9,12,.9,accent)}
+block(x,12,z,33,.8,1,accent);block(x,12,z+24,33,.8,1,accent)
+for(let k=-3;k<=3;k++)block(x+k*9,.024,z-22,.16,.03,10,0x92cab4)
+continue}
+block(x,.13,z,76,.32,76,0x695a78)
+for(let u of [-1,1])for(let w of [-1,1]){
+let px=x+u*18,pz=z+w*18,h=7+Math.pow(rnd(n+u*3+w),2)*51
+block(px,h/2,pz,31,h,31,0x383052)
+block(px,h,pz,31.4,.65,31.4,accent)
+block(px,h+1.6,pz,19,3,20,0x473b60)
+for(let y=3;y<h-1;y+=4.5){
+let tint=rnd(n+y)>.65?0xffba71:0x7365a8
+block(px+15.52*u,y,pz,.1,.78,27,tint)
+block(px,y,pz+15.52*w,27,.78,.1,tint)}
+block(x+u*36,3.8,z+w*36,.28,7.6,.28,0x392848)
+block(x+u*36,7.6,z+w*36,1.2,.65,1.2,0xffcf9a)
+block(px+15.6*u,2,pz,.25,1.2,15,accent)}
+}
+districts.push(upload())}}
+function townView(m){
+if(!districts)buildTown()
+for(let o of districts)draw(o)
+onlineDraw()
+let a=m.list.find(q=>q.id===m.me)
+hud.hidden=false;stats.textContent='Szabad autózás · '+Math.round(abs(a.s)*3.6)+' km/h';bar.style.width=nitro*100+'%'
+let q=radar.getContext('2d')
+q.fillStyle='#141327ef';q.fillRect(0,0,600,600)
+q.save();q.translate(300,300);q.scale(.68,.68)
+q.fillStyle='#543f6b'
+for(let i=-400;i<=400;i+=100){q.fillRect(i-10,-410,20,820);q.fillRect(-410,i-10,820,20)}
+for(let i=-4;i<4;i++)for(let j=-4;j<4;j++)if(isPark(i,j)){q.fillStyle='#318385';q.fillRect(i*100+10,j*100+10,80,80)}
+q.strokeStyle='#c2fbce';q.lineWidth=2;q.beginPath();q.arc(a.x,a.z,65,0,2*pi);q.stroke()
+for(let p of m.list)if(!p.out){
+q.save();q.translate(p.x,p.z);q.rotate(p.angle);q.fillStyle=palette[p.id];q.strokeStyle='#151226';q.lineWidth=3
+q.beginPath();q.moveTo(0,-21);q.lineTo(14,15);q.lineTo(0,9);q.lineTo(-14,15);q.closePath();q.fill();q.stroke()
+if(a===p){q.strokeStyle='white';q.stroke()}q.restore()}
+q.restore()}
+function rideUI(m,a){
+signal.hidden=true;live.hidden=m.solo
+live.textContent=m.list.filter(q=>!q.out).map(q=>(q.id===m.me?'▶ ':'')+q.name+'  '+(q===a?'':Math.round(distanceTo(a,q,true))+' m')).join('\n')
+v=abs(a.s);turn=a.t;boost=a.boost;nitro=a.n}
+
+function distanceTo(a,b,free){return free?Math.hypot(a.x-b.x,a.z-b.z):Math.hypot(bend(a.d)+a.x-bend(b.d)-b.x,a.d-b.d)}
+function voiceLevel(m,id){
+if(mp!==m||m.mode!=='race'||document.hidden||(!m.host&&performance.now()-m.lastPacket>1200))return 0
+let a=m.list.find(q=>q.id===m.me),b=m.list.find(q=>q.pid===id)
+if(!a||!b||a.out||b.out)return 0
+return sm((65-distanceTo(a,b,m.free))/55)}
+function closeAudio(entry){
+entry.track?.stop()
+if(entry.audio){entry.audio.pause();entry.audio.srcObject=null}
+entry.call.close()}
+function stopMic(m){
+m.request=null
+m.mic?.getTracks().forEach(t=>t.stop());m.mic=null
+for(let item of m.tx?.values()||[])closeAudio(item)
+m.tx?.clear();mic.classList.remove('active');mic.textContent='Mikrofon be · V';mic.disabled=false}
+function stopTalk(m){
+stopMic(m);for(let item of m.rx?.values()||[])closeAudio(item)
+m.rx?.clear();talk.hidden=radar.hidden=true;radar.classList.remove('big');talkInfo.textContent=''}
+function voiceEntry(m,call){
+if(mp!==m||m.mode!=='race'||!m.list.some(a=>!a.out&&a.pid===call.peer&&a.id!==m.me)){call.close();return}
+let id=call.peer,old=m.rx.get(id);if(old)closeAudio(old)
+let audio=new Audio();audio.volume=0;audio.autoplay=true
+let item={call,audio};m.rx.set(id,item)
+let clear=()=>{audio.pause();audio.srcObject=null;if(m.rx.get(id)===item)m.rx.delete(id)}
+call.on('stream',stream=>{audio.srcObject=stream;audio.play().catch(()=>{talkInfo.textContent='Kattints a játékra a beszéd engedélyezéséhez.'})})
+call.on('close',clear);call.on('error',clear);call.answer()}
+function voiceTick(m){
+if(m.solo||m.mode!=='race')return
+let now=performance.now()
+for(let [id,item] of m.rx)item.audio.volume=m.quiet?0:voiceLevel(m,id)
+for(let [id,item] of m.tx){
+item.track.enabled=voiceLevel(m,id)>0
+if(!m.list.some(q=>q.pid===id&&!q.out)){closeAudio(item);m.tx.delete(id)}}
+if(!m.mic||document.hidden)return
+for(let q of m.list){
+let id=q.pid;if(q.out||!id||q.id===m.me||m.tx.has(id)||now<(m.retry.get(id)||0))continue
+m.retry.set(id,now+3000)
+let track=m.mic.getAudioTracks()[0].clone();track.enabled=false
+try{
+let call=m.peer.call(id,new MediaStream([track]))
+if(!call){track.stop();continue}
+let item={call,track};m.tx.set(id,item)
+let clear=()=>{track.stop();if(m.tx.get(id)===item)m.tx.delete(id)}
+call.on('close',clear);call.on('error',clear)
+}catch{track.stop()}}
+}
+mic.onclick=async()=>{
+let m=mp;if(!m||m.solo||m.mode!=='race')return
+talkInfo.textContent=''
+if(m.mic||m.request){stopMic(m);return}
+let req=m.request={};mic.textContent='Mégse'
+try{
+let s=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+if(m.request!==req||mp!==m||document.hidden){s.getTracks().forEach(t=>t.stop());return}
+m.request=null;m.mic=s;m.retry.clear();mic.textContent='● Adás · 65 m · V';mic.classList.add('active')
+s.getAudioTracks()[0].onended=()=>{if(m.mic===s)stopMic(m)}
+voiceTick(m)
+}catch{if(m.request===req){stopMic(m);talkInfo.textContent='A mikrofonhoz böngészőengedély szükséges.'}}}
+listen.onclick=()=>{if(!mp)return;mp.quiet=!mp.quiet;listen.textContent=mp.quiet?'Beszéd be':'Hangok némítása';voiceTick(mp)}
+document.addEventListener('pointerdown',()=>{for(let item of mp?.rx?.values()||[])if(item.audio.paused&&item.audio.srcObject)item.audio.play().catch(()=>{})})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mp){stopMic(mp);for(let item of mp.rx?.values()||[])item.audio.volume=0}})
+window.addEventListener('pagehide',()=>{if(mp)stopTalk(mp)})
+window.addEventListener('keydown',e=>{if(mp?.mode!=='race'||e.repeat)return
+if(e.code==='KeyV'&&!mp.solo)mic.click()
+if(e.code==='KeyM'&&mp.free)radar.click()})
+
 inviteStart()

@@ -211,7 +211,7 @@ for(let k of [-1,1]){ball(k*.68,.31,2.78,.13,.09,.57,0x44dfff);ball(k*.68,.31,2.
 jet=upload()}
 function racer(i,d,x,net){
 let steering=net?net.t:i?0:turn
-let a=Math.atan(slope(d))+steering*.13,o=[bend(d)+x,0,-d]
+let a=net?.angle??(Math.atan(slope(d))+steering*.13),o=net?.angle!=null?[x,0,net.z]:[bend(d)+x,0,-d]
 let at=(x,y,z)=>[o[0]+x*cos(a)-z*sin(a),y,o[2]+z*cos(a)+x*sin(a)]
 draw(net?onlineCars[i]:cars[i],o,a)
 for(let k of [-1,1])for(let j of [-1,1])draw(wheel,at(k*1.013,.418,j*1.41),a+(j<0?steering*.27:0),1,-d/.41)
@@ -223,14 +223,20 @@ let w=innerWidth,h=innerHeight,ratio=min(devicePixelRatio,1.5)
 if(c.width!==Math.floor(w*ratio)||c.height!==Math.floor(h*ratio)){c.width=w*ratio;c.height=h*ratio}
 g.viewport(0,0,c.width,c.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
 let a=Math.atan(slope(D)),b=.26,r=9.7,target=[bend(D)+X,1.02,-D-2.7],f=boost?1.32:1.55
-if(state==='menu'||state==='finish'){a+=pi+.72+.11*sin(clock*.65);b=.21;r=6.7;target=[bend(D)+X,1.04,-D];let shift=w>h?1.52:0;target[0]-=shift*cos(a);target[2]-=shift*sin(a)}
+let freeCar=mp?.free&&mp.mode==='race'&&mp.list.find(q=>q.id===mp.me)
+if(freeCar){a=freeCar.angle;b=.34;r=9;target=[freeCar.x+sin(a)*2,1,freeCar.z-cos(a)*2]}
+else if(state==='menu'||state==='finish'){a+=pi+.72+.11*sin(clock*.65);b=.21;r=6.7;target=[bend(D)+X,1.04,-D];let shift=w>h?1.52:0;target[0]-=shift*cos(a);target[2]-=shift*sin(a)}
 else if(state==='photo'){a=yaw;b=tilt;r=radius;target=focus}
 else {target[0]+=2.7*slope(D);b=.29}
 if(w<h&&state!=='photo')r*=min(1.7,h/w)
 let forward=[sin(a)*cos(b),-sin(b),-cos(a)*cos(b)],right=[cos(a),0,sin(a)],up=[sin(a)*sin(b),cos(b),-cos(a)*sin(b)]
 let eye=target.map((v,i)=>v-r*forward[i]);eye[1]=max(.22,eye[1])
+if(freeCar)for(let k=.1;k<=1;k+=.05){
+let x=freeCar.x+(eye[0]-freeCar.x)*k,z=freeCar.z+(eye[2]-freeCar.z)*k
+if(!passable(x,z)){eye[0]=x;eye[2]=z;eye[1]=max(2.6,eye[1]*k);break}}
 vec('eye',eye);vec('forwardV',forward);vec('rightV',right);vec('upV',up);g.uniform2f(loc('lens'),f*h/w,f)
 draw(sky,eye)
+if(freeCar){townView(mp);return}
 let id=Math.floor(-eye[2]/64)
 for(let i=id-5;i<=id+5;i++){
 if(!chunks.has(i))chunks.set(i,city(i))
@@ -383,4 +389,4 @@ if(state==='run'){rock();if(mp)raceTick();else while(dt>0&&state==='run'){step(m
 render();requestAnimationFrame(loop)}
 reset()
 init().then(()=>{go.disabled=false;go.textContent='Rajt　▶';render();requestAnimationFrame(loop)}).catch(e=>{desc.textContent=e.message;go.textContent='WebGL hiba';console.error(e)})
-</script><script src="peerjs.min.js"></script><script src="verseny.js"></script></html>
+</script><script src="peerjs.min.js"></script><script src="verseny.js?v=4"></script></html>
