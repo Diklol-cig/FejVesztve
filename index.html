@@ -1,16 +1,16 @@
 <!doctype html><html lang=hu><meta charset=utf-8><title>Fejvesztve • Éjszakai sprint</title><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#110d22;color:white;font:600 14px Arial;overflow:hidden}canvas{width:100vw;height:100dvh;display:block}main{position:fixed;left:5%;top:33%;transform:translateY(-50%);text-shadow:0 3px 14px #100521}h1{font:italic 1000 clamp(34px,7vw,110px)/.95 Arial;letter-spacing:-.07em;margin:12px 0}em{color:#abff40}small{font-size:11px;letter-spacing:3px}p{line-height:1.6;font-size:clamp(12px,1.3vw,17px)}button,label{display:inline-block;cursor:pointer;background:#171125e8;border:1px solid #ffffff44;color:white;padding:11px 15px;border-radius:6px;font:bold 13px Arial}button:hover,label:hover{border-color:#abff40}#go{background:#abff40;color:#161329;font:bold italic 19px Arial;padding:14px 34px;border:0}nav{position:fixed;top:3%;right:3%}aside{position:fixed;bottom:3%;left:4%;font-size:12px;text-shadow:1px 2px 4px black}#touch{display:none;position:fixed;bottom:2%;width:100%;justify-content:space-between;padding:0 2%}#touch button{font-size:18px;padding:17px 13px}#touch button:active{background:#7655c2}@media(pointer:coarse){#touch{display:flex}aside{display:none}}@media(max-height:500px){main{top:39%}h1{font-size:36px}p{margin:5px 0}#go{padding:9px 22px}}@media(max-width:600px){main{top:32%}nav button,nav label{font-size:11px;padding:9px}small{letter-spacing:1px}}
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#110d22;color:white;font:600 14px Arial;overflow:hidden}canvas{width:100vw;height:100dvh;display:block}main{position:fixed;left:5%;top:33%;transform:translateY(-50%);text-shadow:0 3px 14px #100521}h1{font:italic 1000 clamp(34px,7vw,110px)/.95 Arial;letter-spacing:-.07em;margin:12px 0}em{color:#abff40}small{font-size:11px;letter-spacing:3px}p{line-height:1.6;font-size:clamp(12px,1.3vw,17px)}button,label{display:inline-block;cursor:pointer;background:#171125e8;border:1px solid #ffffff44;color:white;padding:11px 15px;border-radius:6px;font:bold 13px Arial}button:hover,label:hover{border-color:#abff40}#go{background:#abff40;color:#161329;font:bold italic 19px Arial;padding:14px 34px;border:0}nav{position:fixed;top:3%;right:3%}aside{position:fixed;bottom:3%;left:4%;font-size:12px;text-shadow:1px 2px 4px black}#touch{display:none;position:fixed;bottom:2%;width:100%;justify-content:space-between;padding:0 2%}#touch button{font-size:18px;padding:17px 13px}#touch button:active{background:#7655c2}@media(pointer:coarse){#touch{display:flex}aside{display:none}}@media(max-height:500px){main{top:39%}h1{font-size:36px}p{margin:5px 0}#go{padding:9px 22px}}@media(max-width:600px){main{top:32%}nav button,nav label{font-size:11px;padding:9px}small{letter-spacing:1px}#touch button{font-size:15px;padding:15px 9px}}
 [hidden]{display:none!important}.photo nav,.photo aside,.photo #touch{display:none!important}.photo canvas{cursor:grab}#panel,#hud{position:fixed;left:3%;top:3%;background:#131125de;padding:13px;border-radius:10px;font-size:13px}#panel{line-height:2;max-width:90%}#hud{font:bold italic clamp(13px,2vw,24px) Arial;border-left:4px solid #afff38}#bar{height:4px;background:cyan;margin-top:8px}main{background:linear-gradient(90deg,#12091caa,transparent);padding:16px;border-radius:15px}#photoBtn{padding:16px;background:#5737b8}@media(max-width:720px){#hud{top:12%}#panel button{padding:7px}} </style>
 <style>
 #camBox{position:fixed;right:3%;bottom:5%;width:clamp(145px,19vw,250px);background:#161127ee;border-radius:12px;padding:8px;box-shadow:0 6px 20px #0005}#feed{position:relative}#preview{width:100%;display:block;transform:scaleX(-1);border-radius:8px}#dot{position:absolute;width:11px;height:11px;border:2px solid #fff;background:#aaff14;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 4px #111}#direction{padding:7px;text-align:center}#camNote{max-width:330px;font-size:13px;margin:9px 0;line-height:1.35}#modes .active{color:#baff45;border-color:#baff45}button:disabled{opacity:.55}body[data-cam] #touch,body[data-cam] #desc,.photo #camBox{display:none!important}main{top:43%;max-height:88dvh;overflow:auto;touch-action:pan-y}#calibrate{width:100%;padding:7px}body[data-cam] main{max-width:65vw}body[data-cam] h1{font-size:clamp(25px,6vw,78px)}@media(max-width:600px){body[data-cam] main{top:33%;max-width:93vw}#camBox{bottom:1%;width:140px}#modes button{padding:8px}#camNote{font-size:11px}}@media(max-height:500px){main{top:51%}#camBox{width:155px}#modes button{padding:7px}}
 </style>
-<canvas id=world></canvas><main id=menu><small id=kicker>ÉJSZAKAI SPRINT　 /　 4,2 KM</small><h1 id=titleText>FEJ<em>VESZTVE</em></h1><p id=desc>W A S D vagy nyilak　·　Szóköz – nitró<br>P – szünet és fotómód　·　R – új verseny</p><div id=modes><button id=keyboardBtn class=active>Billentyűzet</button> <button id=camBtn>Kamera</button><div id=camNote></div></div><button id=go disabled>Betöltés…</button> <button id=photoBtn hidden>Fotómód</button></main>
+<canvas id=world></canvas><main id=menu><small id=kicker>ÉJSZAKAI SPRINT　 /　 4,2 KM</small><h1 id=titleText>FEJ<em>VESZTVE</em></h1><p id=desc>W A S D vagy nyilak　·　Shift – nitró　·　Szóköz – kézifék<br>P – szünet és fotómód　·　R – új verseny</p><div id=modes><button id=keyboardBtn class=active>Billentyűzet</button> <button id=camBtn>Kamera</button><div id=camNote></div></div><button id=go disabled>Betöltés…</button> <button id=photoBtn hidden>Fotómód</button></main>
 <div id=camBox hidden><div id=feed><video id=preview autoplay playsinline muted></video><span id=dot hidden></span></div><div id=direction></div><button id=calibrate>Középállás</button><select id=sourceCam style="width:100%;margin-top:5px;background:#28203c;color:white;padding:5px"><option value=user>Webkamera / előlapi</option><option value=environment>Hátlapi kamera</option></select></div>
 <div id=hud hidden><span id=stats></span><div id=bar></div></div>
 <div id=panel hidden><button id=backBtn>← Szünet</button> <button id=centerBtn>Autóhoz</button> <button onclick="zoomBy(.8)">+</button> <button onclick="zoomBy(1.25)">−</button> <button id=saveBtn>PNG mentése</button><br>Húzás – forgatás　·　Görgő – zoom　·　WASD – mozgás　·　Q / E – magasság</div>
-<nav><label>♫ Saját zene<input id=file hidden type=file accept="audio/*"></label> <button id=mute>Zene be</button> <button id=pauseBtn>Ⅱ</button></nav><aside id=song>♫　Saját rockalap　 /　 A „Saját zene” gombbal választhatsz hangfájlt</aside>
-<div id=touch><div><button data-k=ArrowLeft>◀</button> <button data-k=ArrowRight>▶</button></div><div><button data-k=Space>⚡</button> <button data-k=ArrowDown>Fék</button> <button data-k=ArrowUp>Gáz</button></div></div>
+<nav><label>♫ Saját zene<input id=file hidden type=file accept="audio/*"></label> <button id=mute>Zene be</button> <button id=driftBtn>Driftpont ki</button> <button id=pauseBtn>Ⅱ</button></nav><aside id=song>♫　Saját rockalap　 /　 A „Saját zene” gombbal választhatsz hangfájlt</aside>
+<div id=touch><div><button data-k=ArrowLeft>◀</button> <button data-k=ArrowRight>▶</button></div><div><button data-k=ShiftLeft>⚡</button> <button data-k=Space>Kézifék</button> <button data-k=ArrowDown>Fék</button> <button data-k=ArrowUp>Gáz</button></div></div>
 <script>window.onerror=(msg,url,line)=>{desc.textContent=msg+' '+line};
 let mp=null,tri,lines,ready=false
 
@@ -87,10 +87,49 @@ if(V.some(x=>!Number.isFinite(x))||V.length/9>65535)throw Error('mesh')
 head=upload();models();ready=true}
 
 const keys={},finish=4200,pi=Math.PI
-let X=0,D=0,v=0,turn=0,nitro=1,boost=false,time=0,hit=0,state='menu',bots=[],rank=5,clock=0
+let X=0,D=0,v=0,nitro=1,boost=false,time=0,state='menu',bots=[],rank=5,clock=0,me
 function rnd(i){let j=sin(i*78.23)*21459;return j-Math.floor(j)}
 function bend(d){return 29*sin(d/93)+51*sin(d/173)+10*cos(d/54)}
 function slope(d){return (bend(d+1)-bend(d-1))*.5}
+// Car physics for every mode: rear-wheel-drive bicycle model with load transfer and Pacejka-style tyres, per kg in SI units.
+// Traction control while gripping; once sliding, wheelspin plus a drift-angle assist (steering picks the angle, wheels countersteer).
+function drive(a,u,dt,top){
+if(!(dt>0))return
+let sa=sin(a.angle),ca=cos(a.angle),vf=a.vx*sa-a.vz*ca,vl=a.vx*ca+a.vz*sa,sp=Math.hypot(vf,vl)
+a.t+=(u.dir-a.t)*min(1,dt*8);a.w||=0;a.ax||=0
+let beta=vf>2?Math.atan2(vl,vf):0,gas=(u.gas||a.boost)&&!(u.auto&&abs(u.dir)>.7)
+a.drift=vf>3&&abs(beta)>.06&&(a.drift||u.hb&&sp>5||abs(beta)>.35)
+let dr=a.drift?sm(abs(beta)/.15):0,db=(beta-(a.slip||0))/dt
+let st=max(-.8,min(.8,max(-.6,min(.6,beta))+dr*(.8*(beta+.6*a.t)+.1*db)+(1-dr)*a.t*min(.6,.1+4/max(1,sp))))
+let mu=1.3,N=9.81+.0015*sp*sp,Nf=N/2-.18*a.ax,Nr=N/2+.18*a.ax,lim=(f,v)=>max(-abs(v)/dt*.5,min(abs(v)/dt*.5,f))
+let tyre=(s,l,n)=>-mu*n*sin(1.35*Math.atan(12*Math.atan2(s,abs(l)+.3)))
+let cs=cos(st),ss=sin(st),lf=vl+a.w*1.41,fl=vf*cs+lf*ss,fs=lf*cs-vf*ss,lr=vl-a.w*1.41
+let fy=lim(tyre(fs,fl,Nf),fs),fx=0,rx,ry,spin=0,brake=u.brake&&vf>.5||gas&&vf<-.5,rev=u.brake&&!u.stop
+if(brake){fx=lim(-.65*mu*N*Math.sign(fl),fl);rx=-.35*mu*N*Math.sign(vf)}
+else if(gas)rx=280*(a.boost?2.6:1)/max(4,sp)
+else rx=rev?(vf>-13?-5:0):-1.2*Math.sign(vf)
+let k=mu*Nf/max(mu*Nf,Math.hypot(fx,fy));fx*=k;fy*=k
+if(u.hb&&sp>.5){let c=Math.hypot(vf,lr);rx=lim(-.85*mu*Nr*vf/c,vf);ry=lim(-.85*mu*Nr*lr/c,lr)}
+else{let c=mu*Nr*(1.2-.2*dr);ry=lim(tyre(lr,vf,Nr*1.2),lr);rx=lim(rx,brake||!gas&&!rev?vf:1e9)
+if(gas)rx=min(max(rx,2*mu*Nr*dr),Math.sqrt(max(0,(mu*Nr*(1.2+.8*dr))**2-ry*ry)))
+let h=Math.hypot(rx,ry);spin=h/c-1;k=c/max(c,h);rx*=k;ry*=k}
+let drag=280/top**3*sp+.15/max(1,sp),af=fx*cs-fy*ss+rx-drag*vf,ar=fx*ss+fy*cs+ry-drag*vl
+a.vx+=dt*(af*sa+ar*ca);a.vz+=dt*(ar*sa-af*ca);a.w+=dt*1.41*(fx*ss+fy*cs-ry)/2;a.angle+=a.w*dt
+a.ax+=(af-a.ax)*min(1,dt*8);a.s=a.vx*sin(a.angle)-a.vz*cos(a.angle);a.steer=st;a.slip=beta
+a.skid=sp>3?cl(u.hb?1:(abs(lr)-1.5)/5+(spin>.05?.5:0)):0}
+// Race cars keep road coordinates (d along the track, x across it) but move in world space; walls sit at |x|=6.35.
+function raceStep(a,u,dt){
+a.boost=u.nos&&a.n>.01&&a.s>5&&!u.brake
+a.n=cl(a.n+dt*(a.boost?-.25:u.nos?0:.043))
+drive(a,u,dt,61)
+let d=a.d;a.d-=a.vz*dt;a.x+=a.vx*dt+bend(d)-bend(a.d)
+if(abs(a.x)>6.35){let s=Math.sign(a.x),q=slope(a.d),k=Math.hypot(1,q),nx=s/k,nz=s*q/k,into=a.vx*nx+a.vz*nz
+a.x=s*6.35;a.vx*=1-dt*.4;a.vz*=1-dt*.4
+if(into>0){a.vx-=1.3*into*nx;a.vz-=1.3*into*nz;a.w*=.7;if(into>1.5)a.knock=(a.knock||0)+1}}}
+function controls(){
+let valid=!tracking||face&&performance.now()-lastSeen<500
+if(tracking)return {dir:valid?steer:0,gas:!!valid,brake:!valid,stop:!valid,nos:!!(valid&&mouth),hb:false,auto:!!valid}
+return {dir:Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),gas:!!(keys.KeyW||keys.ArrowUp),brake:!!(keys.KeyS||keys.ArrowDown),nos:!!(keys.ShiftLeft||keys.ShiftRight),hb:!!keys.Space,auto:false}}
 let loc=n=>g.getUniformLocation(p,n),uni=(n,x)=>g.uniform1f(loc(n),x),vec=(n,x)=>g.uniform3fv(loc(n),x)
 let attrs=['xyz','clr','uv','opacity'].map(n=>g.getAttribLocation(p,n))
 function upload(){
@@ -214,13 +253,43 @@ let head,wheel,sky,cars,jet,chunks=new Map()
 function models(){
 sky=skyModel();wheel=wheelModel();cars=[0xb2ff38,...bots.map(b=>b.col)].map((q,i)=>vehicle(q,i===0))
 for(let k of [-1,1]){ball(k*.68,.31,2.78,.13,.09,.57,0x44dfff);ball(k*.68,.31,2.57,.14,.1,.33,0xeaffff)}
-jet=upload()}
+jet=upload();ball(0,0,0,1,1,1,0x9b96a8);puff=upload()}
+let puff,puffs=[],marks=[],trails=new Map(),markMesh,markDirty=false,markAt=0,fdt=0,fxT=0,camYaw=0,camT=0,drift={on:localStorage.fejDrift==='1',k:0,c:0,t:0,sum:0}
+function clearFx(){puffs=[];marks=[];trails.clear();markDirty=true;Object.assign(drift,{k:0,c:0,t:0,sum:0})}
+// Rear-wheel smoke puffs and skid-mark segments for any car that runs the drive() physics.
+function trail(i,q,at){
+let prev=trails.get(i),cur=[-1,1].map(k=>at(k*1.013,.04,1.41))
+if(q.skid>.25)for(let p of cur)if(puffs.length<120&&Math.random()<q.skid*fdt*14)puffs.push({p:[p[0],.4,p[2]],t:0,life:.8+.6*Math.random()})
+if(q.skid<=.3)return trails.delete(i)
+if(prev&&Math.hypot(cur[0][0]-prev[0][0],cur[0][2]-prev[0][2])<.5)return
+if(prev&&Math.hypot(cur[0][0]-prev[0][0],cur[0][2]-prev[0][2])<4)for(let k of [0,1])marks.push([prev[k],cur[k]])
+if(marks.length>600)marks.splice(0,marks.length-600)
+trails.set(i,cur);markDirty=true}
+function effects(){
+for(let s of puffs){s.t+=fdt;s.p[1]+=fdt*.7;let u=s.t/s.life;draw(puff,s.p,0,(.2+.8*u)*min(1,(1-u)*4))}
+puffs=puffs.filter(s=>s.t<s.life)
+if(markDirty&&clock>=markAt){
+if(markMesh){g.deleteBuffer(markMesh.a);g.deleteBuffer(markMesh.b)}
+for(let [a,b] of marks){let dx=b[0]-a[0],dz=b[2]-a[2],k=.11/(Math.hypot(dx,dz)||1),nx=-dz*k,nz=dx*k
+quad(0x16121f,[a[0]-nx,.04,a[2]-nz],[a[0]+nx,.04,a[2]+nz],[b[0]+nx,.04,b[2]+nz],[b[0]-nx,.04,b[2]-nz])}
+markMesh=upload();markDirty=false;markAt=clock+.2}
+if(markMesh?.count)draw(markMesh)}
+// Drift points: |slip angle| x speed while sliding; the combo banks after 1 s of grip and is lost on a crash.
+function driftScore(q,dt){
+let sp=Math.hypot(q.vx,q.vz),b=abs(q.slip||0)
+if((q.knock||0)!==drift.k){drift.k=q.knock||0;drift.c=drift.t=0}
+if(b>.17&&sp>8){drift.c+=dt*sp*b*10;drift.t=0}else if(drift.c&&(drift.t+=dt)>1){drift.sum+=Math.round(drift.c);drift.c=0}}
+function driftText(){return drift.on?'　 Drift '+drift.sum+(drift.c?' +'+Math.round(drift.c):''):''}
+driftBtn.onclick=()=>{drift.on=!drift.on;localStorage.fejDrift=drift.on?'1':'0';driftBtn.textContent=drift.on?'Driftpont be':'Driftpont ki';driftBtn.blur()}
+if(drift.on)driftBtn.textContent='Driftpont be'
+function follow(q){let goal=q.angle+.5*(q.slip||0),k=min(1,(clock-camT)*5);camT=clock;return camYaw+=Math.atan2(sin(goal-camYaw),cos(goal-camYaw))*k}
 function racer(i,d,x,net){
-let steering=net?net.t:i?0:turn
-let a=net?.angle??(Math.atan(slope(d))+steering*.13),o=net?.angle!=null?[x,0,net.z]:[bend(d)+x,0,-d]
+let q=net||(!i&&me),steering=q?q.steer||0:0
+let a=q?q.angle:Math.atan(slope(d)),o=net?.z!=null?[x,0,net.z]:[bend(d)+x,0,-d]
 let at=(x,y,z)=>[o[0]+x*cos(a)-z*sin(a),y,o[2]+z*cos(a)+x*sin(a)]
 draw(net?onlineCars[i]:cars[i],o,a)
-for(let k of [-1,1])for(let j of [-1,1])draw(wheel,at(k*1.013,.418,j*1.41),a+(j<0?steering*.27:0),1,-d/.41)
+for(let k of [-1,1])for(let j of [-1,1])draw(wheel,at(k*1.013,.418,j*1.41),a+(j<0?steering:0),1,-d/.41)
+if(q&&fdt)trail(i,q,at)
 if(!i||net){draw(head,at(0,1.52,0),a+pi,.00306);if(net?net.boost:boost)draw(jet,o,a)}}
 let yaw=0,tilt=.25,radius=8,focus=[0,0,0],drag=null
 function home(){yaw=Math.atan(slope(D));tilt=.22;radius=7;focus=[bend(D)+X,1.18,-D]}
@@ -229,11 +298,13 @@ let w=innerWidth,h=innerHeight,ratio=min(devicePixelRatio,1.5)
 if(c.width!==Math.floor(w*ratio)||c.height!==Math.floor(h*ratio)){c.width=w*ratio;c.height=h*ratio}
 g.viewport(0,0,c.width,c.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
 let a=Math.atan(slope(D)),b=.26,r=9.7,target=[bend(D)+X,1.02,-D-2.7],f=boost?1.32:1.55
-let freeCar=mp?.free&&mp.mode==='race'&&mp.list.find(q=>q.id===mp.me)
-if(freeCar){a=freeCar.angle;b=.34;r=9;target=[freeCar.x+sin(a)*2,1,freeCar.z-cos(a)*2]}
+fdt=state==='run'?min(.06,clock-fxT):0;fxT=clock
+let own=mp?mp.list?.find(q=>q.id===mp.me):me,freeCar=mp?.free&&mp.mode==='race'&&own
+if(fdt&&own&&drift.on)driftScore(own,fdt)
+if(freeCar){a=follow(freeCar);b=.34;r=9;target=[freeCar.x+sin(a)*2,1,freeCar.z-cos(a)*2]}
 else if(state==='menu'||state==='finish'){a+=pi+.72+.11*sin(clock*.65);b=.21;r=6.7;target=[bend(D)+X,1.04,-D];let shift=w>h?1.52:0;target[0]-=shift*cos(a);target[2]-=shift*sin(a)}
 else if(state==='photo'){a=yaw;b=tilt;r=radius;target=focus}
-else {target[0]+=2.7*slope(D);b=.29}
+else {a=own?follow(own):a;target=[bend(D)+X+2.7*sin(a),1.02,-D-2.7*cos(a)];b=.29}
 if(w<h&&state!=='photo')r*=min(1.7,h/w)
 let forward=[sin(a)*cos(b),-sin(b),-cos(a)*cos(b)],right=[cos(a),0,sin(a)],up=[sin(a)*sin(b),cos(b),-cos(a)*sin(b)]
 let eye=target.map((v,i)=>v-r*forward[i]);eye[1]=max(.22,eye[1])
@@ -242,14 +313,15 @@ let x=freeCar.x+(eye[0]-freeCar.x)*k,z=freeCar.z+(eye[2]-freeCar.z)*k
 if(!passable(x,z)){eye[0]=x;eye[2]=z;eye[1]=max(2.6,eye[1]*k);break}}
 vec('eye',eye);vec('forwardV',forward);vec('rightV',right);vec('upV',up);g.uniform2f(loc('lens'),f*h/w,f)
 draw(sky,eye)
-if(freeCar){townView(mp);return}
+if(freeCar){townView(mp);effects();return}
 let id=Math.floor(-eye[2]/64)
 for(let i=id-5;i<=id+5;i++){
 if(!chunks.has(i))chunks.set(i,city(i))
 draw(chunks.get(i))}
 for(let [n,o] of chunks)if(abs(n-id)>6){g.deleteBuffer(o.a);g.deleteBuffer(o.b);chunks.delete(n)}
 if(mp?.mode==='race'||mp?.mode==='end')onlineDraw();else{bots.forEach((bot,i)=>racer(i+1,bot.d,bot.x));racer(0,D,X)}
-hud.hidden=state!=='run';if(!hud.hidden){stats.textContent=rank+' / '+(mp?mp.list.length:5)+'　 '+Math.floor(v*3.6)+' km/h　 '+Math.ceil(finish-D)+' m';bar.style.width=nitro*100+'%'}
+effects()
+hud.hidden=state!=='run';if(!hud.hidden){stats.textContent=rank+' / '+(mp?mp.list.length:5)+'　 '+Math.floor(v*3.6)+' km/h　 '+Math.ceil(finish-D)+' m'+driftText();bar.style.width=nitro*100+'%'}
 }
 
 function photoMode(){if(state!=='pause')return;home();state='photo';menu.hidden=true;document.body.className='photo';panel.hidden=false}
@@ -299,8 +371,9 @@ nextBeat+=60/156/4;beat++}}
 file.onchange=()=>{let f=file.files[0];if(!f)return;if(custom)URL.revokeObjectURL(music.src);music.src=URL.createObjectURL(f);custom=true;muted=false;song.textContent='♫　'+f.name;audioUpdate()}
 mute.onclick=()=>{muted=!muted;audioUpdate()}
 function reset(){
-D=X=v=time=turn=hit=0;nitro=1;rank=5;boost=false
-bots=['#ff426a','#50ceff','#ffae31','#b287ff'].map((col,i)=>({col,x:[-5,1.8,-1.8,5][i],d:17+9*i,speed:45+3*i}))}
+D=X=v=time=0;nitro=1;rank=5;boost=false;clearFx()
+me={d:0,x:0,angle:Math.atan(slope(0)),vx:0,vz:0,w:0,t:0,n:1,s:0}
+bots=['#ff426a','#50ceff','#ffae31','#b287ff'].map((col,i)=>({col,x:[-5,1.8,-1.8,5][i],d:17+9*i,speed:37+3*i}))}
 let tracking=false,detector,loading,stream,session=0,lastSeen=-1e6,lastCheck=0,neutral=null,face=null,steer=0,mouth=false,prevFrame=-1
 async function getDetector(){
 if(detector)return detector
@@ -371,23 +444,17 @@ onkeyup=e=>keys[e.code]=false
 onblur=()=>{for(let k in keys)keys[k]=false;if(state==='run')overlay('pause')}
 for(let btn of document.querySelectorAll('[data-k]')){btn.onpointerdown=e=>{btn.setPointerCapture(e.pointerId);keys[btn.dataset.k]=true};btn.onlostpointercapture=()=>keys[btn.dataset.k]=false}
 function step(dt){
-time+=dt;hit=max(0,hit-dt)
-let gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,dir=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
-if(tracking){dir=steer;gas=true;brake=false}
-let useNitro=tracking?mouth:keys.Space
-turn+=(dir-turn)*min(1,dt*9);boost=useNitro&&nitro>.01&&v>5&&!brake
-nitro=cl(nitro+dt*(boost?-.25:useNitro?0:.043))
-v=max(0,v+dt*(brake?-31:boost?25:gas?15-v*.247:-7))
-v=min(v,boost?84:max(61,v-15*dt))
-if(tracking)v=boost?84:61
-let curve=(slope(D+8)-slope(D))/8
-X+=dt*(turn*min(11,v*.65)-curve*v*v*.19)
-if(abs(X)>6.35){X=Math.sign(X)*6.35;v=max(0,v-23*dt)}
-D+=v*dt
-bots.forEach((b,i)=>{b.d+=dt*min(b.speed+3*sin(time+i),13+time*11);if(hit<=0&&abs(b.d-D)<3.6&&abs(b.x-X)<2.13&&v>b.speed-2){hit=.76;v*=.62;X+=X>b.x?.6:-.6}})
-if(tracking)v=boost?84:61
+time+=dt
+raceStep(me,controls(),dt)
+// Bots stay on rails, so they act as heavy moving walls: bounce the player off their elliptical footprint.
+bots.forEach((b,i)=>{let bs=min(b.speed+3*sin(time+i),13+time*11),ex=(me.x-b.x)/2.13,ed=(me.d-b.d)/3.6,e=Math.hypot(ex,ed);b.d+=dt*bs
+if(e>=1||e<1e-6)return
+let s=slope(me.d),k=Math.hypot(1,s),nx=(ex+ed*s)/e/k,nz=(ex*s-ed)/e/k,rel=(me.vx-bs*s)*nx+(me.vz+bs)*nz
+me.x=b.x+ex/e*2.13;me.d=b.d+ed/e*3.6
+if(rel<0){me.vx-=1.4*rel*nx;me.vz-=1.4*rel*nz;me.w+=rel*.04*Math.sign(ex);me.knock=(me.knock||0)+1}})
+D=me.d;X=me.x;v=Math.hypot(me.vx,me.vz);boost=me.boost;nitro=me.n
 rank=1+bots.filter(b=>b.d>D).length
-if(D>=finish){D=finish;boost=false;overlay('finish')}}
+if(D>=finish){D=me.d=finish;boost=me.boost=false;me.vx=me.vz=me.w=0;overlay('finish')}}
 let last=0
 function loop(ms){let dt=min(.06,(ms-last)/1000);last=ms;clock+=dt;if(state==="photo")moveCam(dt)
 trackFrame()
@@ -395,4 +462,4 @@ if(state==='run'){rock();if(mp)raceTick();else while(dt>0&&state==='run'){step(m
 render();requestAnimationFrame(loop)}
 reset()
 init().then(()=>{go.disabled=false;go.textContent='Rajt　▶';render();requestAnimationFrame(loop)}).catch(e=>{desc.textContent=e.message;go.textContent='WebGL hiba';console.error(e)})
-</script><script src="peerjs.min.js"></script><script src="verseny.js?v=6"></script></html>
+</script><script src="peerjs.min.js"></script><script src="verseny.js?v=7"></script></html>

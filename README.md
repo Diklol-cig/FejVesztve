@@ -9,8 +9,9 @@ A FejVesztve egy böngészős autóverseny egy 4,2 km-es éjszakai pályán.
 
 | Billentyű | Funkció |
 | --- | --- |
-| WASD vagy nyilak | Gáz, fék és kormányzás |
-| Szóköz | Nitró |
+| WASD vagy nyilak | Gáz, fék (megállás után hátramenet) és kormányzás |
+| Shift | Nitró |
+| Szóköz | Kézifék – ezzel indíthatsz driftet |
 | P | Szünet; innen nyitható meg a fotómód |
 | R | Új verseny |
 
