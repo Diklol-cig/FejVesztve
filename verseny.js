@@ -230,7 +230,7 @@ if(passable(a.x+dx,a.z))a.x+=dx;else{blocked=true;a.vx*=-.4}
 if(passable(a.x,a.z+dz))a.z+=dz;else{blocked=true;a.vz*=-.4}
 if(blocked)a.s*=.84
 a.d+=a.s*dt}
-const parks=[[-1,-1],[2,1],[-3,2],[1,-3]],R={pin:.4,cone:.4,bin:.6},r2=v=>Math.round(v*100)/100
+const parks=[[-1,-1],[2,1],[-3,2],[1,-3]],R={pin:.4,cone:.4,bin:.6},propDot={pin:'#ff2f55',cone:'#ff6a1a',bin:'#3fd08a'},r2=v=>Math.round(v*100)/100
 function layout(){
 let list=[],add=(k,x,z)=>list.push({k,hx:x,hz:z,x,z,vx:0,vz:0,h:0,down:false,t:0})
 for(let r=0;r<4;r++)for(let k=0;k<=r;k++)add('pin',(k-r/2)*1.3,-55-r*1.15)
@@ -363,6 +363,7 @@ q.save();q.translate(300,300);q.scale(.68,.68)
 q.fillStyle='#543f6b'
 for(let i=-400;i<=400;i+=100){q.fillRect(i-10,-410,20,820);q.fillRect(-410,i-10,820,20)}
 for(let i=-4;i<4;i++)for(let j=-4;j<4;j++)if(isPark(i,j)){q.fillStyle='#318385';q.fillRect(i*100+10,j*100+10,80,80)}
+for(let p of m.props||[]){q.fillStyle=propDot[p.k];q.beginPath();q.arc(p.x,p.z,6,0,2*pi);q.fill()}
 q.fillStyle='#fff';for(let b of m.balls||[]){q.beginPath();q.arc(b.x,b.z,8,0,2*pi);q.fill()}
 q.strokeStyle='#c2fbce';q.lineWidth=2;q.beginPath();q.arc(a.x,a.z,65,0,2*pi);q.stroke()
 for(let p of m.list)if(!p.out){
