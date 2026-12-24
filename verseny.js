@@ -174,7 +174,7 @@ if(now-m.sent>=50||end){sendFrame(m,end);m.sent=now}
 displayRace(m);if(end)endRace(m)}
 function onlineDraw(){
 let m=mp
-for(let a of m.list)if(!a.out)racer(a.id,a.predicted??a.d,a.x,a)}
+for(let a of m.list)if(!a.out&&!(ghost(m.party,a.id,m.elapsed)&&clock%.24<.12))racer(a.id,a.predicted??a.d,a.x,a)}
 function inviteStart(){
 if(!ready){setTimeout(inviteStart,200);return}
 let k=location.hash.match(/^#szoba=([A-Z2-9]{10})$/i)
@@ -239,11 +239,12 @@ if(rel>=0)return 0
 let j=-(1+e)*rel/(1/ma+1/mb)
 push(a,-nx*j/ma,-nz*j/ma);push(b,nx*j/mb,nz*j/mb)
 return -rel}
-function crash(a,b){
+function crash(a,b,kick=0){
 let hit=collide(a,b,3.4,1,1,.9);if(!hit)return
 let d=Math.hypot(b.x-a.x,b.z-a.z)||1,nx=(b.x-a.x)/d,nz=(b.z-a.z)/d
 if(a.boost)push(b,nx*hit*.8,nz*hit*.8)
 if(b.boost)push(a,-nx*hit*.8,-nz*hit*.8)
+if(kick){push(b,nx*hit*kick,nz*hit*kick);push(a,-nx*hit*kick,-nz*hit*kick)}
 a.w-=hit*.05*(nx*cos(a.angle)+nz*sin(a.angle));b.w+=hit*.05*(nx*cos(b.angle)+nz*sin(b.angle))
 return hit}
 function slide(o,dt,drag,r){
@@ -257,13 +258,16 @@ if(!hit)return
 p.t=now
 if(hit>1.5&&!p.down){p.down=true;p.h=Math.atan2(p.vx,-p.vz)}}
 function playTick(m,dt){
-let cars=m.list.filter(a=>!a.out),now=m.sim
-for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)if(crash(cars[i],cars[j])&&m.party)partyTouch(m.party,cars[i],cars[j],now)
+let cars=m.list.filter(a=>!a.out),now=m.sim,p=m.party,kick=p?.mod==='bump'&&p.phase==='play'?1.5:0
+for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){let a=cars[i],b=cars[j]
+if(!ghost(p,a.id,now)&&!ghost(p,b.id,now)&&crash(a,b,kick)&&p)partyTouch(p,a,b,now)}
+// k scales a ball: 1 for the park balls, 3 for the Óriáslabda modifier.
 for(let b of m.balls){
-slide(b,dt,.5,2.5)
-let v=Math.hypot(b.vx,b.vz);if(v>.5)b.h=Math.atan2(b.vx,-b.vz);b.r-=v*dt/2.5
-for(let a of cars)if(collide(a,b,4.2,1,.3,.8))b.by=a.id
-for(let c of m.balls)if(c!==b)collide(b,c,5,.3,.3,.8)
+let k=b.k||1,mass=k>1?1.5:.3
+slide(b,dt,.5,2.5*k)
+let v=Math.hypot(b.vx,b.vz);if(v>.5)b.h=Math.atan2(b.vx,-b.vz);b.r-=v*dt/(2.5*k)
+for(let a of cars)if(collide(a,b,1.7+2.5*k,1,mass,.8))b.by=a.id
+for(let c of m.balls)if(c!==b)collide(b,c,2.5*(k+(c.k||1)),mass,c.k>1?1.5:.3,.8)
 let i=Math.floor(b.x/100),j=Math.floor(b.z/100)
 if(isPark(i,j)&&abs(b.x-i*100-50)<14&&b.z>j*100+53&&b.z<j*100+71){
 let a=m.list.find(q=>q.id===b.by);if(a)a.goals=(a.goals||0)+1
@@ -271,16 +275,16 @@ Object.assign(b,{x:b.hx,z:b.hz,vx:0,vz:0,g:a?a.name:'',gt:now,by:null})}}
 for(let p of m.props){
 if(p.vx||p.vz)slide(p,dt,2.2,.3)
 for(let a of cars)knock(p,collide(a,p,1.7+R[p.k],1,.05,.3),now)
-for(let b of m.balls)knock(p,collide(b,p,2.5+R[p.k],.3,.05,.4),now)
+for(let b of m.balls)knock(p,collide(b,p,2.5*(b.k||1)+R[p.k],b.k>1?1.5:.3,.05,.4),now)
 if(p.t&&now-p.t>30000)Object.assign(p,{x:p.hx,z:p.hz,vx:0,vz:0,h:0,down:false,t:0})}
 for(let p of m.props)if(Math.hypot(p.vx,p.vz)>1.5)for(let q of m.props)if(q!==p)knock(q,collide(p,q,R[p.k]+R[q.k],.05,.05,.5),now)}
 function playState(m){return {
-balls:m.balls.map(b=>[r2(b.x),r2(b.z),r2(b.vx),r2(b.vz),r2(b.h),r2(b.r),b.g,b.gt]),
+balls:m.balls.map(b=>[r2(b.x),r2(b.z),r2(b.vx),r2(b.vz),r2(b.h),r2(b.r),b.g,b.gt,b.k||1]),
 props:m.props.flatMap((p,i)=>p.t||p.down||p.x!==p.hx||p.z!==p.hz?[[i,r2(p.x),r2(p.z),r2(p.h),p.down?1:0]]:[]),
 party:partyState(m.party)}}
 function syncPlay(m,data){
 m.party=partyParse(data.party);setArena(m)
-if(Array.isArray(data.balls))m.balls=data.balls.slice(0,12).filter(b=>Array.isArray(b)&&b.slice(0,6).every(Number.isFinite)).map(([x,z,vx,vz,h,r,g,gt])=>({x,z,vx,vz,h,r,g:clean(g),gt:Number(gt)||0}))
+if(Array.isArray(data.balls))m.balls=data.balls.slice(0,12).filter(b=>Array.isArray(b)&&b.slice(0,6).every(Number.isFinite)).map(([x,z,vx,vz,h,r,g,gt,k])=>({x,z,vx,vz,h,r,g:clean(g),gt:Number(gt)||0,k:k>1?3:1}))
 m.props??=layout()
 for(let p of m.props)Object.assign(p,{x:p.hx,z:p.hz,h:0,down:false})
 if(Array.isArray(data.props))for(let e of data.props){let p=Array.isArray(e)&&Number.isInteger(e[0])&&m.props[e[0]];if(p&&e.slice(1,4).every(Number.isFinite))Object.assign(p,{x:e[1],z:e[2],h:e[3],down:!!e[4]})}}
@@ -297,6 +301,16 @@ for(let s of [-1,1])for(let k=-6;k<6;k++){let col=k%2?0xff426a:0xf4f1ff;block(k*
 playMesh.wall=upload()
 ball(0,0,0,.8,.8,.8,0x231d33);block(0,.95,0,.22,.4,.22,0xd9c08a);playMesh.bomb=upload()
 ball(0,0,0,.9,.9,.9,0xff2f55);playMesh.flash=upload()}
+// Szumó kerb: red and white blocks of a ring, built once per radius.
+const rings=new Map()
+function ringMesh(r){
+if(!rings.has(r)){
+let at=(d,y,t)=>[d*cos(t),y,d*sin(t)]
+for(let i=0;i<64;i++){let a=i*pi/32,b=a+pi/32,col=i%2?0xff426a:0xf4f1ff
+quad(col,at(r-.6,.35,a),at(r+.6,.35,a),at(r+.6,.35,b),at(r-.6,.35,b),1.1)
+for(let d of [r-.6,r+.6])quad(col,at(d,0,a),at(d,.35,a),at(d,.35,b),at(d,0,b),.75)}
+rings.set(r,upload())}
+return rings.get(r)}
 let districts
 function buildTown(){
 districts=[]
@@ -344,15 +358,16 @@ if(!playMesh)buildPlay()
 for(let o of districts)draw(o)
 onlineDraw()
 let lag=m.host?0:min(.065,(performance.now()-m.lastPacket)/1000)
-for(let b of m.balls||[])draw(playMesh.ball,[b.x+b.vx*lag,2.5,b.z+b.vz*lag],b.h,1,b.r)
+for(let b of m.balls||[]){let k=b.k||1;draw(playMesh.ball,[b.x+b.vx*lag,2.5*k,b.z+b.vz*lag],b.h,k,b.r)}
 for(let p of m.props||[])draw(playMesh[p.k],[p.x,p.down?R[p.k]:0,p.z],p.h,1,p.down?-pi/2:0)
 let party=m.party
 if(arena)draw(playMesh.wall,[arena[0],0,arena[1]])
+if(arena&&party.mode==='sumo')draw(ringMesh(party.ring),[party.cx,0,party.cz])
 for(let b of party?.bombs||[]){let h=m.list.find(q=>q.id===b.h),per=.12+.8*cl((b.fuse-m.elapsed)/15000)
 if(h)draw(clock%per<per/2?playMesh.flash:playMesh.bomb,[h.x,3.3+.15*sin(clock*7),h.z],clock*2,.6)}
 for(let f of m.fx||[]){let u=(clock-f.at)/.45;if(u<1)draw(playMesh.flash,[f.x,1.6,f.z],0,1+u*5)}
 let a=m.list.find(q=>q.id===m.me),kmh=Math.round(Math.hypot(a.vx,a.vz)*3.6)+' km/h'
-hud.hidden=false;stats.textContent=(party?'Forró krumpli · '+(party.phase==='podium'?'vége':clockText(min(90000,party.end-m.elapsed))):'Szabad autózás')+' · '+kmh+driftText();bar.style.width=nitro*100+'%'
+hud.hidden=false;stats.textContent=(party?roundName(party)+' · '+(party.phase==='podium'?'vége':clockText(min(90000,party.end-m.elapsed))):'Szabad autózás')+' · '+kmh+driftText();bar.style.width=nitro*100+'%'
 nameTags(m)
 let q=radar.getContext('2d')
 q.fillStyle='#141327ef';q.fillRect(0,0,600,600)
@@ -361,9 +376,10 @@ q.fillStyle='#543f6b'
 for(let i=-400;i<=400;i+=100){q.fillRect(i-10,-410,20,820);q.fillRect(-410,i-10,820,20)}
 for(let i=-4;i<4;i++)for(let j=-4;j<4;j++)if(isPark(i,j)){q.fillStyle='#318385';q.fillRect(i*100+10,j*100+10,80,80)}
 for(let p of m.props||[]){q.fillStyle=propDot[p.k];q.beginPath();q.arc(p.x,p.z,6,0,2*pi);q.fill()}
-q.fillStyle='#fff';for(let b of m.balls||[]){q.beginPath();q.arc(b.x,b.z,8,0,2*pi);q.fill()}
+q.fillStyle='#fff';for(let b of m.balls||[]){q.beginPath();q.arc(b.x,b.z,8*(b.k||1),0,2*pi);q.fill()}
 q.strokeStyle='#c2fbce';q.lineWidth=2;q.beginPath();q.arc(a.x,a.z,65,0,2*pi);q.stroke()
-if(arena){q.strokeStyle='#ff426a';q.lineWidth=5;q.strokeRect(arena[0]-36,arena[1]-36,72,72)}
+if(arena){q.strokeStyle='#ff426a';q.lineWidth=5;q.strokeRect(arena[0]-36,arena[1]-36,72,72)
+if(party.mode==='sumo'){q.beginPath();q.arc(party.cx,party.cz,party.ring,0,2*pi);q.stroke()}}
 for(let p of m.list)if(!p.out){
 q.save();q.translate(p.x,p.z);q.rotate(p.angle);q.fillStyle=palette[p.id];q.strokeStyle='#151226';q.lineWidth=3
 q.beginPath();q.moveTo(0,-21);q.lineTo(14,15);q.lineTo(0,9);q.lineTo(-14,15);q.closePath();q.fill();q.stroke()
@@ -376,6 +392,7 @@ let p=m.party,goal=(m.balls||[]).find(b=>b.gt>0&&m.elapsed-b.gt<2500),mine=p?.bo
 if(goal)say='GÓL!'+(goal.g?' · '+goal.g:'')
 if(p?.phase==='count')say=String(max(1,Math.ceil((p.go-m.elapsed)/1000)))
 else if(p?.phase==='play'&&m.elapsed-p.go<900)say='RAJT!'
+else if(m.note&&now<m.note.until)say=m.note.text
 else if(mine)say='💣 '+max(0,Math.ceil((mine.fuse-m.elapsed)/1000))
 if(say!==m.said&&/^\d$|^RAJT/.test(say))sfx(say==='RAJT!'?880:440,.2,.12)
 m.said=say;signal.hidden=!say;signal.textContent=say
@@ -383,46 +400,59 @@ if(mine&&!m.hadBomb)sfx(170,.35,.12,'sawtooth')
 if(mine&&now>=(m.beepAt||0)){sfx(1250,.06,.08);m.beepAt=now+1000*(.12+.8*cl((mine.fuse-m.elapsed)/15000))}
 m.hadBomb=!!mine
 for(let [x,z,t] of p?.booms||[])if(t>(m.boomAt??-1e9)){m.boomAt=t;boom(m,x,z,Math.hypot(x-a.x,z-a.z))}
+for(let [v,k,t] of p?.outs||[])if(t>(m.outAt??-1e9)){m.outAt=t
+if(v===m.me){m.note={text:'KIESTÉL · −1',until:now+1400};sfx(140,.5,.14,'sawtooth')}
+else if(k===m.me){m.note={text:'KILÖKTED: '+(m.list.find(q=>q.id===v)?.name||'?')+' · +1',until:now+1400};sfx(990,.15,.1);sfx(1480,.25,.08)}}
 m.fx=(m.fx||[]).filter(f=>clock-f.at<.5)
 podiumUI(m,p);partyBox.hidden=!m.host||!!p
 live.hidden=m.solo
 let rows=m.list.filter(q=>!q.out).sort((x,y)=>(y.pp||0)-(x.pp||0)),shown=rows.slice(0,6)
 if(!shown.includes(a))shown.push(a)
-live.textContent=shown.map(q=>(q.id===m.me?'▶ ':'')+q.name+(q.pp?' · '+q.pp+' p':'')+(p&&p.phase!=='podium'?' · 💥'+(q.bl||0):'')+(q.goals?' · '+q.goals+' gól':'')+'  '+(q===a?'':Math.round(distanceTo(a,q,true))+' m')).join('\n')+(rows.length>shown.length?'\n…':'')
+live.textContent=shown.map(q=>(q.id===m.me?'▶ ':'')+q.name+(q.pp?' · '+q.pp+' p':'')+(p&&p.phase!=='podium'?p.mode==='sumo'?' · 🥊'+(q.sc||0):' · 💥'+(q.bl||0):'')+(q.goals?' · '+q.goals+' gól':'')+'  '+(q===a?'':Math.round(distanceTo(a,q,true))+' m')).join('\n')+(rows.length>shown.length?'\n…':'')
 v=Math.hypot(a.vx,a.vz);boost=a.boost;nitro=a.n}
 
 // Party rounds: the host's game owns the round and sends it in every frame; guests only draw it.
 document.body.insertAdjacentHTML('beforeend',`<style>
-#partyBox{position:fixed;left:50%;top:3%;transform:translateX(-50%)}#partyGo{background:#ff426a;border:0;font:bold italic 15px Arial}
+#partyBox{position:fixed;left:50%;top:3%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:max-content;max-width:94vw}#partyGo{background:#ff426a;border:0;font:bold italic 15px Arial}
 #podium{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);background:#141124e6;padding:12px 18px;border-radius:14px;text-align:center;white-space:pre-line;font:bold italic clamp(15px,2.4vw,28px)/1.4 Arial;max-width:92vw;pointer-events:none}
 #podCam{display:block;height:min(36vh,60vw);max-width:86vw;margin:0 auto 9px;border-radius:10px;background:#000}
 #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}#tags div{position:absolute;transform:translate(-50%,-100%);font:bold 13px Arial;text-shadow:0 1px 4px #000;white-space:nowrap}
 @media(max-width:740px){#partyBox{top:auto;bottom:34%}}
-</style><div id="tags"></div><div id="partyBox" hidden><button id="partyGo">▶ Parti kör · Forró krumpli</button></div><div id="podium" hidden><video id="podCam" muted playsinline autoplay></video><b id="podText"></b></div>`)
+</style><div id="tags"></div><div id="partyBox" hidden><button id="partyMode">Forró krumpli</button><button id="partyMod">Nincs káosz</button><button id="partyGo">▶ Parti kör</button></div><div id="podium" hidden><video id="podCam" muted playsinline autoplay></video><b id="podText"></b></div>`)
 const partyBox=by('partyBox'),podium=by('podium'),podCam=by('podCam'),podText=by('podText'),tagBox=by('tags'),tagEls=new Map()
-let arena=null
+const modes={bomb:'Forró krumpli',sumo:'Szumó'},mods={ice:'Jég',bump:'Lökhárító',nos:'Végtelen nitró',ball:'Óriáslabda'}
+const modeHelp={bomb:'Ne nálad robbanjon! Ütközz, és add tovább a bombát.',sumo:'Lökd ki a többieket a körből!\nKilökés +1 · kiesés −1'}
+const modHelp={ice:'Jég: csúszik minden!',bump:'Lökhárító: minden ütközés repít!',nos:'Végtelen nitró: soha nem fogy el!',ball:'Óriáslabda: vigyázz, gurul!'}
+const anyOf=l=>l[Math.floor(Math.random()*l.length)],roundName=p=>modes[p.mode]+(p.mod?' + '+mods[p.mod]:'')
+let pick={mode:'bomb',mod:''},arena=null
+function cycle(e,key,list,text){e.currentTarget.blur();pick[key]=list[(list.indexOf(pick[key])+1)%list.length];e.currentTarget.textContent=text(pick[key])}
+by('partyMode').onclick=e=>cycle(e,'mode',['bomb','sumo','rnd'],v=>modes[v]||'🎲 Véletlen játék')
+by('partyMod').onclick=e=>cycle(e,'mod',['','ice','bump','nos','ball','rnd'],v=>v==='rnd'?'🎲 Véletlen káosz':v?'Káosz: '+mods[v]:'Nincs káosz')
+const ghost=(p,id,now)=>!!p?.gh?.some(g=>g[0]===id&&g[1]>now)
 function setArena(m){let p=m.party;arena=p&&p.phase!=='podium'?[p.cx,p.cz]:null}
-function arenaSpawn(p,a,t){return Object.assign(a,{x:p.cx+32*sin(t),z:p.cz-32*cos(t),angle:t+pi,vx:0,vz:0,w:0,s:0,t:0})}
+// Szumó spawns inside the ring but clear of the goal posts 16 m from the centre.
+function arenaSpawn(p,a,t){let r=p.mode==='sumo'?min(12,p.ring-3):32;return Object.assign(a,{x:p.cx+r*sin(t),z:p.cz-r*cos(t),angle:t+pi,vx:0,vz:0,w:0,s:0,t:0})}
 function clockText(ms){let s=max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 by('partyGo').onclick=e=>{
 e.currentTarget.blur();let m=mp;if(!m?.host||!m.free||m.mode!=='race'||m.party)return
-let [i,j]=parks[Math.floor(Math.random()*parks.length)],cars=m.list.filter(a=>!a.out),t=Math.random()*2*pi
-let p=m.party={mode:'bomb',cx:i*100+50,cz:j*100+50,phase:'count',go:m.sim+3000,end:m.sim+93000,bombs:[],wait:[],booms:[],top:[]}
-cars.forEach((a,k)=>{a.bl=a.ht=0;arenaSpawn(p,a,t+2*pi*k/cars.length)})
+// Véletlen picks a game and always adds a modifier.
+let mode=pick.mode==='rnd'?anyOf(Object.keys(modes)):pick.mode,mod=pick.mod==='rnd'||pick.mode==='rnd'&&!pick.mod?anyOf(Object.keys(mods)):pick.mod
+let park=anyOf(parks),[i,j]=park,cars=m.list.filter(a=>!a.out),t=Math.random()*2*pi
+let p=m.party={mode,mod,cx:i*100+50,cz:j*100+50,ring:min(28,12+cars.length),phase:'count',go:m.sim+3000,end:m.sim+93000,bombs:[],wait:[],booms:[],outs:[],gh:[],touch:{},top:[]}
+cars.forEach((a,k)=>{a.bl=a.ht=a.sc=a.ro=0;arenaSpawn(p,a,t+2*pi*k/cars.length)})
+if(mod==='ball')Object.assign(m.balls[parks.indexOf(park)],{k:3,x:p.cx,z:p.cz,vx:0,vz:0})
 setArena(m)}
 function dropBomb(p,cars,now){
 let free=cars.filter(a=>!p.bombs.some(b=>b.h===a.id))
 if(free.length)p.bombs.push({h:free[Math.floor(Math.random()*free.length)].id,fuse:now+12000+Math.random()*8000,prev:-1,pt:now})}
-// A bump passes the bomb to a car without one; the receiver can't hand it straight back for 1 s.
+// Forró krumpli: a bump passes the bomb to a car without one; the receiver can't hand it straight back for 1 s.
+// Szumó: a bump only remembers who touched whom, for crediting ring-outs.
 function partyTouch(p,x,y,now){
 if(p.phase!=='play')return
+if(p.mode==='sumo'){p.touch[x.id]=[y.id,now];p.touch[y.id]=[x.id,now];return}
 for(let [a,b] of [[x,y],[y,x]]){let bomb=p.bombs.find(q=>q.h===a.id)
 if(bomb&&!p.bombs.some(q=>q.h===b.id)&&!(bomb.prev===b.id&&now-bomb.pt<1000)){Object.assign(bomb,{h:b.id,prev:a.id,pt:now});return}}}
-function partyTick(m,dt){
-let p=m.party;if(!p)return
-let now=m.sim,cars=m.list.filter(a=>!a.out)
-if(p.phase==='count'&&now>=p.go)p.phase='play'
-if(p.phase==='play'){
+function bombTick(p,cars,now,dt){
 p.bombs=p.bombs.filter(b=>cars.some(a=>a.id===b.h))
 while(p.bombs.length+p.wait.length<Math.ceil(cars.length/5))p.wait.push(now)
 for(let t of p.wait)if(t<=now)dropBomb(p,cars,now)
@@ -433,18 +463,41 @@ if(now<b.fuse)continue
 h.bl=(h.bl||0)+1;p.bombs.splice(p.bombs.indexOf(b),1);p.wait.push(now+3000);p.booms.push([r2(h.x),r2(h.z),now])
 for(let a of cars){let dx=a.x-h.x,dz=a.z-h.z,d=Math.hypot(dx,dz),t=d>.5?Math.atan2(dz,dx):Math.random()*2*pi
 if(d<12){a.vx+=(12-d)*2*cos(t);a.vz+=(12-d)*2*sin(t);a.w+=(Math.random()-.5)*8}}}
-p.booms=p.booms.filter(b=>now-b[2]<2000)
+p.booms=p.booms.filter(b=>now-b[2]<2000)}
+// A car leaving the ring loses a point; whoever touched it in the last 5 s gains one. It respawns near the centre as a 2 s ghost.
+function sumoTick(p,cars,now){
+p.gh=p.gh.filter(g=>g[1]>now);p.outs=p.outs.filter(o=>now-o[2]<2000)
+for(let a of cars){
+if(Math.hypot(a.x-p.cx,a.z-p.cz)<=p.ring)continue
+let [who,at]=p.touch[a.id]||[],k=now-at<5000&&cars.find(q=>q.id===who)
+a.sc=(a.sc||0)-1;a.ro=(a.ro||0)+1;if(k)k.sc=(k.sc||0)+1
+p.outs.push([a.id,k?k.id:-1,now]);delete p.touch[a.id]
+let t=Math.random()*2*pi,r=Math.random()*p.ring*.4
+Object.assign(a,{x:p.cx+r*sin(t),z:p.cz-r*cos(t),angle:Math.random()*2*pi,vx:0,vz:0,w:0,s:0,t:0})
+p.gh.push([a.id,now+2000])}}
+function partyTick(m,dt){
+let p=m.party;if(!p)return
+let now=m.sim,cars=m.list.filter(a=>!a.out),on=p.phase!=='podium'
+if(p.phase==='count'&&now>=p.go)p.phase='play'
+grip=p.mod==='ice'&&on?.35:1
+if(p.mod==='nos'&&on)for(let a of cars)a.n=1
+if(p.phase==='play'){
+if(p.mode==='sumo')sumoTick(p,cars,now);else bombTick(p,cars,now,dt)
 if(now>=p.end){
-let ranked=[...cars].sort((a,b)=>(a.bl||0)-(b.bl||0)||(a.ht||0)-(b.ht||0))
+let ranked=[...cars].sort(p.mode==='sumo'?(a,b)=>(b.sc||0)-(a.sc||0)||(a.ro||0)-(b.ro||0):(a,b)=>(a.bl||0)-(b.bl||0)||(a.ht||0)-(b.ht||0))
 ranked.slice(0,3).forEach((a,i)=>a.pp=(a.pp||0)+3-i)
-Object.assign(p,{phase:'podium',bombs:[],wait:[],top:ranked.slice(0,3).map(a=>a.id)})}}
-if(p.phase==='podium'&&now>=p.end+6000)m.party=null
+Object.assign(p,{phase:'podium',bombs:[],wait:[],gh:[],top:ranked.slice(0,3).map(a=>a.id)})}}
+if(p.phase==='podium'&&now>=p.end+6000){
+m.party=null;grip=1
+for(let b of m.balls)if(b.k>1)Object.assign(b,{k:1,x:b.hx,z:b.hz,vx:0,vz:0})}
 setArena(m)}
-function partyState(p){return p&&{mode:p.mode,cx:p.cx,cz:p.cz,phase:p.phase,go:p.go,end:p.end,bombs:p.bombs.map(b=>[b.h,Math.round(b.fuse)]),booms:p.booms,top:p.top}}
+function partyState(p){return p&&{mode:p.mode,mod:p.mod,cx:p.cx,cz:p.cz,ring:p.ring,phase:p.phase,go:p.go,end:p.end,bombs:p.bombs.map(b=>[b.h,Math.round(b.fuse)]),booms:p.booms,outs:p.outs,gh:p.gh.map(g=>[g[0],Math.round(g[1])]),top:p.top}}
 function partyParse(p){
-if(!p||p.mode!=='bomb'||!['count','play','podium'].includes(p.phase)||![p.cx,p.cz,p.go,p.end].every(Number.isFinite))return null
+if(!p||!Object.hasOwn(modes,p.mode)||!(p.mod===''||Object.hasOwn(mods,p.mod))||!['count','play','podium'].includes(p.phase)||![p.cx,p.cz,p.go,p.end,p.ring].every(Number.isFinite))return null
 let list=v=>Array.isArray(v)?v:[]
-return {mode:p.mode,cx:p.cx,cz:p.cz,phase:p.phase,go:p.go,end:p.end,
+return {mode:p.mode,mod:p.mod,cx:p.cx,cz:p.cz,ring:min(28,max(12,Math.round(p.ring))),phase:p.phase,go:p.go,end:p.end,
+outs:list(p.outs).slice(0,30).filter(o=>Array.isArray(o)&&o.slice(0,3).every(Number.isFinite)),
+gh:list(p.gh).slice(0,15).filter(g=>Array.isArray(g)&&g.slice(0,2).every(Number.isFinite)),
 bombs:list(p.bombs).slice(0,3).filter(b=>Array.isArray(b)&&Number.isInteger(b[0])&&Number.isFinite(b[1])).map(([h,fuse])=>({h,fuse})),
 booms:list(p.booms).slice(0,9).filter(b=>Array.isArray(b)&&b.slice(0,3).every(Number.isFinite)),
 top:list(p.top).slice(0,3).filter(Number.isInteger)}}
@@ -464,7 +517,7 @@ let src=(win&&(own?m.camVideo:m.camRx.get(win.pid)?.video)?.srcObject)||null
 if(podCam.srcObject!==src){podCam.srcObject=src;if(src)podCam.play().catch(()=>{})}
 podCam.hidden=!src;podCam.style.transform=own?'scaleX(-1)':''
 podium.hidden=!(p?.phase==='count'||win)
-if(p?.phase==='count')podText.textContent='Forró krumpli\nNe nálad robbanjon! Ütközz, és add tovább a bombát.'
+if(p?.phase==='count')podText.textContent=modes[p.mode]+'\n'+modeHelp[p.mode]+(p.mod?'\n'+modHelp[p.mod]:'')
 else if(win)podText.textContent=p.top.map((id,i)=>{let q=m.list.find(q=>q.id===id);return q?['🏆 ','2. ','3. '][i]+q.name+' +'+(3-i):''}).filter(Boolean).join('\n')}
 // Labels follow the other cars on screen using the same projection as the vertex shader.
 function nameTags(m){
@@ -480,7 +533,7 @@ if(!el){el=document.createElement('div');tagBox.append(el);tagEls.set(q.id,el)}
 el.textContent=(bomb?'💣 '+max(0,Math.ceil((bomb.fuse-m.elapsed)/1000))+' · ':'')+q.name
 el.style.color=palette[q.id];el.style.left=x+'px';el.style.top=y+'px';el.hidden=false;seen.add(q.id)}
 for(let [id,el] of tagEls)if(!seen.has(id))el.hidden=true}
-function partyClear(){arena=null;partyBox.hidden=podium.hidden=true;podCam.srcObject=null;tagBox.replaceChildren();tagEls.clear()}
+function partyClear(){arena=null;grip=1;partyBox.hidden=podium.hidden=true;podCam.srcObject=null;tagBox.replaceChildren();tagEls.clear()}
 
 function distanceTo(a,b,free){return free?Math.hypot(a.x-b.x,a.z-b.z):Math.hypot(bend(a.d)+a.x-bend(b.d)-b.x,a.d-b.d)}
 function voiceLevel(m,id){
@@ -506,7 +559,7 @@ function stopCam(m){
 m.camAsk=null
 m.cam?.getTracks().forEach(t=>t.stop());m.cam=null
 if(m.camVideo){m.camVideo.srcObject=null;m.camVideo=null}
-for(let call of [...m.camTx?.values()||[]])call.close()
+for(let item of [...m.camTx?.values()||[]])closeAudio(item)
 m.camTx?.clear();camShare.classList.remove('active');camShare.textContent='Kamera be'}
 function camEntry(m,call){
 if(mp!==m||m.mode!=='race'||!m.list.some(a=>!a.out&&a.pid===call.peer&&a.id!==m.me)){call.close();return}
@@ -516,19 +569,35 @@ let item={call,video};m.camRx.set(id,item)
 let clear=()=>{video.srcObject=null;if(m.camRx.get(id)===item)m.camRx.delete(id)}
 call.on('stream',s=>{video.srcObject=s;video.play().catch(()=>{})})
 call.on('close',clear);call.on('error',clear);call.answer()}
+// Free roam streams a TV only to players who can see it: within 160 m, ahead of their car or within 15 m,
+// with no building between (sampled every 4 m), and among their 6 nearest such cars. The round winner streams to all on the podium.
+function camSees(v,c){
+let dx=c.x-v.x,dz=c.z-v.z,d=Math.hypot(dx,dz),n=Math.floor(d/4)
+if(d>160||d>15&&dx*sin(v.angle)-dz*cos(v.angle)<.2*d)return false
+for(let k=1;k<n;k++)if(!passable(v.x+dx*k/n,v.z+dz*k/n))return false
+return true}
+function camWatch(m){
+let p=m.party,win=p?.phase==='podium'?p.top[0]:null,cars=m.list.filter(q=>!q.out),gap=(v,c)=>Math.hypot(c.x-v.x,c.z-v.z)
+m.camLive=new Map(cars.map(v=>{
+let s=new Set(cars.filter(c=>c!==v&&camSees(v,c)).sort((a,b)=>gap(v,a)-gap(v,b)).slice(0,6).map(c=>c.id))
+if(win!=null)s.add(win);return [v.id,s]}))}
 function camTick(m){
 if(m.solo||m.mode!=='race')return
-for(let [id,call] of m.camTx)if(!m.list.some(q=>q.pid===id&&!q.out)){call.close();m.camTx.delete(id)}
-if(!m.cam)return
 let now=performance.now()
+if(m.free&&now>=(m.camAt||0)){m.camAt=now+300;camWatch(m)}
+for(let [id,item] of m.camTx){let v=m.list.find(q=>q.pid===id&&!q.out)
+if(!v){closeAudio(item);m.camTx.delete(id)}else item.track.enabled=!m.camLive||!!m.camLive.get(v.id)?.has(m.me)}
+if(!m.cam)return
 for(let q of m.list){
 let id=q.pid;if(q.out||!id||q.id===m.me||m.camTx.has(id)||now<(m.retry.get('cam'+id)||0))continue
 m.retry.set('cam'+id,now+3000)
+// One clone per viewer, so each viewer's stream can be paused on its own.
+let track=m.cam.getVideoTracks()[0].clone()
 try{
-let call=m.peer.call(id,m.cam,{metadata:{cam:1}});if(!call)continue
-m.camTx.set(id,call);let clear=()=>{if(m.camTx.get(id)===call)m.camTx.delete(id)}
+let call=m.peer.call(id,new MediaStream([track]),{metadata:{cam:1}});if(!call){track.stop();continue}
+let item={call,track};m.camTx.set(id,item);let clear=()=>{track.stop();if(m.camTx.get(id)===item)m.camTx.delete(id)}
 call.on('close',clear);call.on('error',clear)
-}catch{}}}
+}catch{track.stop()}}}
 camShare.onclick=async()=>{
 let m=mp;if(!m||m.solo||m.mode!=='race')return
 talkInfo.textContent='';camShare.blur()

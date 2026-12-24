@@ -41,8 +41,12 @@ A party round in which players push each other out of a ring.
 _Avoid_: King of the hill
 
 **Ring-out** (Kilökés):
-A car leaving the sumo ring; it costs that player a point and gives one to the last car that touched them.
+A car leaving the sumo ring; it costs that player a point and gives one to the car that touched them in the last few seconds, if any.
 _Avoid_: Fall, elimination, death
+
+**Ghost** (Szellem):
+A car that has just respawned after a ring-out; for a moment other cars pass through it.
+_Avoid_: Invincible, shield, spawn protection
 
 **Party points** (Partipont):
 Points the top three of each party round earn (3, 2, 1), summed across the whole night.
