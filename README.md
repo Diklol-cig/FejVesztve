@@ -17,6 +17,8 @@ A FejVesztve egy böngészős autóverseny egy 4,2 km-es éjszakai pályán.
 
 A **Kamera** módhoz engedélyezd a kamera használatát a böngészőben, majd nézz egyenesen előre, és kattints a **Középállás** gombra. A fejmozgással kormányzol, a szád kinyitásával pedig bekapcsolod a nitrót. A kamera HTTPS-en vagy `localhost` címen használható.
 
+Baráti versenyben és közös városban a **Kamera be** gombbal megoszthatod a webkamerád képét: az autód motorháztetőjén és hátsó szárnyán lévő tévén a többiek látják az arcodat. Alapból ki van kapcsolva, és leáll, ha elhagyod a lapot.
+
 ## Helyi futtatás
 
 Python 3 szükséges. A projekt mappájában futtasd:

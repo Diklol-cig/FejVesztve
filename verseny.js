@@ -30,7 +30,7 @@ if(tracking&&(!neutral||!face)){camNote.textContent='Előbb állítsd be a köz�
 free=free===true
 by('solo').hidden=!free;by('roomTitle').textContent=free?'Szabad autózás':'Baráti verseny'
 by('createRoom').textContent=free?'Közös város':'Szoba létrehozása'
-mp={free,rx:new Map(),tx:new Map(),retry:new Map(),mode:'setup',links:new Map(),list:[],me:0,host:false,peer:null}
+mp={free,rx:new Map(),tx:new Map(),camRx:new Map(),camTx:new Map(),retry:new Map(),mode:'setup',links:new Map(),list:[],me:0,host:false,peer:null}
 menu.hidden=true;room.hidden=false;setup.hidden=false;lobby.hidden=true;netMsg.textContent='';by('exitRoom').textContent='Vissza'
 document.body.classList.add('online');nick.focus()}
 mpButton.onclick=openRoom
@@ -97,7 +97,7 @@ let peer=m.peer=new Peer(host?addr:'fv-'+crypto.randomUUID(),{host:'0.peerjs.com
 m.timer=setTimeout(()=>fail(m,'Nem jött létre a kapcsolat. Próbáljatok másik hálózatot.'),22000)
 peer.on('error',e=>{if(mp!==m)return;if(m.mode==='connecting')fail(m,e.type==='peer-unavailable'?'Nem található a szoba. Ellenőrizd a kódot.':'Kapcsolati hiba. Próbáld újra.');else if(m.mode==='lobby'&&e.type==='network')netMsg.textContent='A szobaközvetítő nem elérhető.'})
 peer.on('disconnected',()=>{if(mp===m&&!peer.destroyed)setTimeout(()=>{if(mp===m&&peer.disconnected&&!peer.destroyed)peer.reconnect()},1500)})
-peer.on('call',call=>voiceEntry(m,call))
+peer.on('call',call=>call.metadata?.cam?camEntry(m,call):voiceEntry(m,call))
 peer.on('connection',conn=>{if(host&&mp===m)accept(m,conn);else conn.close()})
 peer.on('open',()=>{
 if(mp!==m)return
@@ -143,7 +143,7 @@ signal.textContent=m.elapsed<0?Math.ceil(-m.elapsed/1000):a.done?'CÉL · '+(a.d
 live.hidden=false;live.textContent=ordered.map((q,i)=>(i+1)+'. '+q.name+(q.id===m.me?' ◀':'')+'  '+(q.out?'kilépett':q.done?(q.done/1000).toFixed(2)+' mp':Math.floor(q.d)+' m')).join('\n')}
 function endRace(m){stopTalk(m);m.mode='end';state='finish';audioUpdate();showRoom(m)}
 function raceTick(){
-let m=mp,now=performance.now();voiceTick(m)
+let m=mp,now=performance.now();voiceTick(m);camTick(m)
 if(!m.host){
 if(now-m.lastPacket>12000){fail(m,'A házigazda nem válaszol.');return}
 if(now-m.sent>=33){let u=controls();send(m.conn,{kind:'control',turn:u.dir,...u});m.sent=now}
@@ -189,8 +189,8 @@ document.body.insertAdjacentHTML('beforeend',`<style>
 #solo{background:#563dc2}
 @media(pointer:coarse){#talk{bottom:17%}}@media(max-width:650px){#talk{max-width:80vw}#radar{top:19%;width:106px}#live{top:30%}#talk button{font-size:11px;padding:6px}}
 </style><canvas id="radar" width="600" height="600" hidden></canvas>
-<div id="talk" hidden><button id="mic">Mikrofon be · V</button> <button id="listen">Hangok némítása</button> <button id="shareRide">Meghívó</button><span id="talkInfo"></span></div>`)
-const radar=by('radar'),talk=by('talk'),mic=by('mic'),listen=by('listen'),talkInfo=by('talkInfo')
+<div id="talk" hidden><button id="mic">Mikrofon be · V</button> <button id="camShare">Kamera be</button> <button id="listen">Hangok némítása</button> <button id="shareRide">Meghívó</button><span id="talkInfo"></span></div>`)
+const radar=by('radar'),talk=by('talk'),mic=by('mic'),camShare=by('camShare'),listen=by('listen'),talkInfo=by('talkInfo')
 radar.onclick=()=>radar.classList.toggle('big')
 by('shareRide').onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#szoba='+mp.code);talkInfo.textContent='Meghívó másolva';setTimeout(()=>{if(mp)talkInfo.textContent=''},1800)}catch{prompt('Szobakód',mp.code)}}
 by('solo').onclick=()=>{
@@ -373,8 +373,52 @@ m.mic?.getTracks().forEach(t=>t.stop());m.mic=null
 for(let item of m.tx?.values()||[])closeAudio(item)
 m.tx?.clear();mic.classList.remove('active');mic.textContent='Mikrofon be · V';mic.disabled=false}
 function stopTalk(m){
-stopMic(m);for(let item of m.rx?.values()||[])closeAudio(item)
-m.rx?.clear();talk.hidden=radar.hidden=true;radar.classList.remove('big');talkInfo.textContent=''}
+stopMic(m);stopCam(m);for(let item of m.rx?.values()||[])closeAudio(item)
+for(let item of [...m.camRx?.values()||[]])item.call.close()
+m.rx?.clear();m.camRx?.clear();talk.hidden=radar.hidden=true;radar.classList.remove('big');talkInfo.textContent=''}
+// Webcam TVs: each sharer calls every other player with one low-res video stream; muted <video> elements feed tvFeed().
+function stopCam(m){
+m.camAsk=null
+m.cam?.getTracks().forEach(t=>t.stop());m.cam=null
+if(m.camVideo){m.camVideo.srcObject=null;m.camVideo=null}
+for(let call of [...m.camTx?.values()||[]])call.close()
+m.camTx?.clear();camShare.classList.remove('active');camShare.textContent='Kamera be'}
+function camEntry(m,call){
+if(mp!==m||m.mode!=='race'||!m.list.some(a=>!a.out&&a.pid===call.peer&&a.id!==m.me)){call.close();return}
+let id=call.peer;m.camRx.get(id)?.call.close()
+let video=Object.assign(document.createElement('video'),{muted:true,playsInline:true,autoplay:true})
+let item={call,video};m.camRx.set(id,item)
+let clear=()=>{video.srcObject=null;if(m.camRx.get(id)===item)m.camRx.delete(id)}
+call.on('stream',s=>{video.srcObject=s;video.play().catch(()=>{})})
+call.on('close',clear);call.on('error',clear);call.answer()}
+function camTick(m){
+if(m.solo||m.mode!=='race')return
+for(let [id,call] of m.camTx)if(!m.list.some(q=>q.pid===id&&!q.out)){call.close();m.camTx.delete(id)}
+if(!m.cam)return
+let now=performance.now()
+for(let q of m.list){
+let id=q.pid;if(q.out||!id||q.id===m.me||m.camTx.has(id)||now<(m.retry.get('cam'+id)||0))continue
+m.retry.set('cam'+id,now+3000)
+try{
+let call=m.peer.call(id,m.cam,{metadata:{cam:1}});if(!call)continue
+m.camTx.set(id,call);let clear=()=>{if(m.camTx.get(id)===call)m.camTx.delete(id)}
+call.on('close',clear);call.on('error',clear)
+}catch{}}}
+camShare.onclick=async()=>{
+let m=mp;if(!m||m.solo||m.mode!=='race')return
+talkInfo.textContent='';camShare.blur()
+if(m.cam||m.camAsk){stopCam(m);return}
+let ask=m.camAsk={};camShare.textContent='Mégse'
+try{
+// Reuse the head-tracking camera when it runs, so phones don't have to open the camera twice.
+let live=stream?.getVideoTracks()[0],s=live?.readyState==='live'?new MediaStream([live.clone()]):await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:192},height:{ideal:144},frameRate:{max:15}},audio:false})
+if(m.camAsk!==ask||mp!==m||document.hidden){s.getTracks().forEach(t=>t.stop());return}
+let t=s.getVideoTracks()[0];t.applyConstraints({width:{ideal:192},height:{ideal:144},frameRate:{max:15}}).catch(()=>{})
+m.camAsk=null;m.cam=s;m.retry.clear();m.camVideo=Object.assign(document.createElement('video'),{muted:true,playsInline:true,srcObject:s});m.camVideo.play().catch(()=>{})
+camShare.textContent='● Kamera adás';camShare.classList.add('active')
+t.onended=()=>{if(m.cam===s)stopCam(m)}
+camTick(m)
+}catch{if(m.camAsk===ask){stopCam(m);talkInfo.textContent='A kamerához böngészőengedély szükséges.'}}}
 function voiceEntry(m,call){
 if(mp!==m||m.mode!=='race'||!m.list.some(a=>!a.out&&a.pid===call.peer&&a.id!==m.me)){call.close();return}
 let id=call.peer,old=m.rx.get(id);if(old)closeAudio(old)
@@ -417,7 +461,7 @@ voiceTick(m)
 }catch{if(m.request===req){stopMic(m);talkInfo.textContent='A mikrofonhoz böngészőengedély szükséges.'}}}
 listen.onclick=()=>{if(!mp)return;mp.quiet=!mp.quiet;listen.textContent=mp.quiet?'Beszéd be':'Hangok némítása';voiceTick(mp)}
 document.addEventListener('pointerdown',()=>{for(let item of mp?.rx?.values()||[])if(item.audio.paused&&item.audio.srcObject)item.audio.play().catch(()=>{})})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mp){stopMic(mp);for(let item of mp.rx?.values()||[])item.audio.volume=0}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mp){stopMic(mp);stopCam(mp);for(let item of mp.rx?.values()||[])item.audio.volume=0}})
 window.addEventListener('pagehide',()=>{if(mp)stopTalk(mp)})
 window.addEventListener('keydown',e=>{if(mp?.mode!=='race'||e.repeat)return
 if(e.code==='KeyV'&&!mp.solo)mic.click()
