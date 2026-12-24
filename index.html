@@ -308,7 +308,7 @@ draw(net?onlineCars[i]:cars[i],o,a)
 for(let k of [-1,1])for(let j of [-1,1])draw(wheel,at(k*1.013,.418,j*1.41),a+(j<0?steering:0),1,-d/.41)
 if(q&&fdt)trail(i,q,at)
 if(!i||net){draw(head,at(0,1.52,0),a+pi,.00306);if(net?net.boost:boost)draw(jet,o,a);draw(tvFeed(net)?tvGlass:tvOff,o,a)}}
-let yaw=0,tilt=.25,radius=8,focus=[0,0,0],drag=null
+let yaw=0,tilt=.25,radius=8,focus=[0,0,0],drag=null,camView=null
 function home(){yaw=Math.atan(slope(D));tilt=.22;radius=7;focus=[bend(D)+X,1.18,-D]}
 function render(){
 let w=innerWidth,h=innerHeight,ratio=min(devicePixelRatio,1.5)
@@ -328,7 +328,7 @@ let eye=target.map((v,i)=>v-r*forward[i]);eye[1]=max(.22,eye[1])
 if(freeCar)for(let k=.1;k<=1;k+=.05){
 let x=freeCar.x+(eye[0]-freeCar.x)*k,z=freeCar.z+(eye[2]-freeCar.z)*k
 if(!passable(x,z)){eye[0]=x;eye[2]=z;eye[1]=max(2.6,eye[1]*k);break}}
-vec('eye',eye);vec('forwardV',forward);vec('rightV',right);vec('upV',up);g.uniform2f(loc('lens'),f*h/w,f)
+vec('eye',eye);vec('forwardV',forward);vec('rightV',right);vec('upV',up);g.uniform2f(loc('lens'),f*h/w,f);camView={eye,forward,right,up,f,w,h}
 draw(sky,eye)
 if(freeCar){townView(mp);effects();return}
 let id=Math.floor(-eye[2]/64)
@@ -479,4 +479,4 @@ if(state==='run'){rock();if(mp)raceTick();else while(dt>0&&state==='run'){step(m
 render();requestAnimationFrame(loop)}
 reset()
 init().then(()=>{go.disabled=false;go.textContent='Rajt　▶';render();requestAnimationFrame(loop)}).catch(e=>{desc.textContent=e.message;go.textContent='WebGL hiba';console.error(e)})
-</script><script src="peerjs.min.js"></script><script src="verseny.js?v=8"></script></html>
+</script><script src="peerjs.min.js"></script><script src="verseny.js?v=9"></script></html>

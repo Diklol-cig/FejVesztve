@@ -19,6 +19,8 @@ A **Kamera** módhoz engedélyezd a kamera használatát a böngészőben, majd 
 
 Baráti versenyben és közös városban a **Kamera be** gombbal megoszthatod a webkamerád képét: az autód motorháztetőjén és hátsó szárnyán lévő tévén a többiek látják az arcodat. Alapból ki van kapcsolva, és leáll, ha elhagyod a lapot.
 
+A közös városban legfeljebb 15-en autózhattok együtt. A házigazda a **Parti kör** gombbal 90 másodperces Forró krumpli kört indít: mindenki egy véletlenszerű park arénájába kerül, amelyet fal vesz körül. Néhány autón bomba ketyeg; ütközz neki valakinek, hogy továbbadd. A kör végén az kapja a legtöbb partipontot (3, 2, 1), aki a legkevesebbszer robbant fel. Ha a győztes bekapcsolta a kameráját, a képe mindenkinél nagyban jelenik meg a dobogón. Utána a fal eltűnik, és mindenki onnan autózik tovább.
+
 ## Helyi futtatás
 
 Python 3 szükséges. A projekt mappájában futtasd:
